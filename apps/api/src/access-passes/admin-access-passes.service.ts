@@ -79,6 +79,9 @@ export class AdminAccessPassesService {
         data: {
           name: dto.name.trim(),
           slug: dto.slug.trim().toLowerCase(),
+          externalId:
+            dto.externalId?.trim().toLowerCase() ||
+            dto.slug.trim().toLowerCase(),
           description: dto.description?.trim() ?? "",
           priceMinor: dto.priceMinor,
           currency: dto.currency ?? "GBP",
@@ -101,7 +104,9 @@ export class AdminAccessPassesService {
       return mapPassPlan(plan);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException("A pass with that slug already exists.");
+        throw new ConflictException(
+          "A pass with that slug or Central Hub ID already exists.",
+        );
       }
       throw error;
     }

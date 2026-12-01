@@ -12,6 +12,7 @@ export function daysRemaining(expiresAt: Date, now = new Date()): number {
 export function mapPassPlan(plan: PassPlan) {
   return {
     id: plan.id,
+    externalId: plan.externalId,
     name: plan.name,
     slug: plan.slug,
     description: plan.description,

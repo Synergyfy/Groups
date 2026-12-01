@@ -5,8 +5,10 @@ import {
   CalendarClock,
   Check,
   Clipboard,
+  ExternalLink,
   Loader2,
   Mail,
+  RefreshCw,
   Ticket,
   Zap,
 } from "lucide-react";
@@ -55,6 +57,7 @@ export default function AccessPassesSection({
   const [result, setResult] = useState<PassPurchaseResponse | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -82,6 +85,21 @@ export default function AccessPassesSection({
     await load();
     await onChanged();
   }, [load, onChanged]);
+
+  const refreshCentral = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setError(null);
+    try {
+      await accessPassesApi.refresh();
+      await refreshAll();
+      setToast("Access refreshed from Central Hub.");
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const activeGrants = useMemo(
     () =>
@@ -212,9 +230,12 @@ export default function AccessPassesSection({
                   </p>
                 </div>
               </div>
-              {currentPass && (
-                <Badge variant="success">Active now</Badge>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {currentPass?.source === "CENTRAL" && (
+                  <Badge variant="info">Central Hub</Badge>
+                )}
+                {currentPass && <Badge variant="success">Active now</Badge>}
+              </div>
             </div>
 
             {currentPass && (
@@ -230,8 +251,8 @@ export default function AccessPassesSection({
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">
                   Ends {formatPassDate(currentPass.expiresAt)} ·{" "}
-                  {currentPass.durationDays}-day pass · source{" "}
-                  {currentPass.source.toLowerCase()}
+                  {currentPass.durationDays}-day pass ·{" "}
+                  {passSourceLabel(currentPass.source)}
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <PassFact label="Groups" value={quotaLabel(currentPass.configuration.quotas.maxGroups)} />
@@ -280,10 +301,15 @@ export default function AccessPassesSection({
                         {formatPassDate(grant.expiresAt)}
                       </p>
                     </div>
-                    <Badge variant="info">
-                      {grant.durationDays} day
-                      {grant.durationDays === 1 ? "" : "s"}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      {grant.source === "CENTRAL" && (
+                        <Badge variant="muted">Central Hub</Badge>
+                      )}
+                      <Badge variant="info">
+                        {grant.durationDays} day
+                        {grant.durationDays === 1 ? "" : "s"}
+                      </Badge>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -295,15 +321,43 @@ export default function AccessPassesSection({
 
       {/* Catalogue */}
       <div className="flex flex-col gap-3">
-        <div>
-          <h2 id="access-passes-heading" className="text-sm font-semibold text-white">
-            Choose an access pass
-          </h2>
-          <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-slate-400">
-            {hasActivePlan
-              ? "Your plan keeps working. Choose how each new pass should start — immediately, after your plan ends, or as a code to redeem later."
-              : "Pick the length and limits that fit. You can activate it now or keep it as a code for later."}
-          </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 id="access-passes-heading" className="text-sm font-semibold text-white">
+              Choose an access pass
+            </h2>
+            <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-slate-400">
+              {hasActivePlan
+                ? "Your plan keeps working. Choose how each new pass should start — immediately, after your plan ends, or as a code to redeem later."
+                : "Pick the length and limits that fit. You can activate it now or keep it as a code for later."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void refreshCentral()}
+              disabled={refreshing}
+            >
+              {refreshing ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              Refresh access
+            </Button>
+            {catalogue?.centralStoreUrl && (
+              <a
+                href={catalogue.centralStoreUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-ink-900 px-3 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-white/25 hover:text-white"
+              >
+                <ExternalLink className="size-3.5" />
+                Buy a bundle in Central Hub
+              </a>
+            )}
+          </div>
         </div>
 
         {plans.length === 0 ? (
@@ -607,6 +661,21 @@ export default function AccessPassesSection({
       {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </section>
   );
+}
+
+function passSourceLabel(source: string): string {
+  switch (source) {
+    case "CENTRAL":
+      return "from your Central Hub access pass";
+    case "PURCHASE":
+      return "purchased in Groups";
+    case "CODE":
+      return "redeemed from a code";
+    case "ADMIN":
+      return "granted by an administrator";
+    default:
+      return source.toLowerCase();
+  }
 }
 
 function PassFact({ label, value }: { label: string; value: string }) {

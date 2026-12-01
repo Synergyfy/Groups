@@ -26,6 +26,7 @@ import {
   revokePassGrantTx,
 } from "../access-passes/pass-grant.service.js";
 import { parsePassConfiguration } from "../access-passes/pass-config.js";
+import { resolvePassPlanByExternalId } from "../access-passes/pass-plan-resolver.js";
 import { McomProfileLookupError } from "../mcom/mcom.types.js";
 import { verifyMcomWebhookSignature } from "../mcom/webhook-signature.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -37,8 +38,6 @@ import type {
 } from "./dto/membership-updated.dto.js";
 
 const PROCESSING_STALE_MS = 5 * 60 * 1000;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ERROR_LENGTH = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -324,16 +323,27 @@ export class MembershipSyncService {
     isActive: boolean,
   ): Promise<ApplyResult> {
     const now = new Date();
-    let plan = await this.resolvePassPlan(pass.externalId, pass.name);
+    let plan = await resolvePassPlanByExternalId(
+      this.prisma,
+      pass.externalId,
+      pass.name,
+    );
 
     if (!plan && isActive) {
       // Honour paid upstream access even when this catalogue does not know the
-      // product. The snapshot is hidden and cannot be bought locally.
-      plan = await this.prisma.passPlan.create({
-        data: {
+      // product. The snapshot is hidden and cannot be bought locally. The
+      // stable external id makes a redelivered event reuse the same row.
+      // `transactionId` is derived from the upstream package id and is stable
+      // across redeliveries, so it is a safe fallback when no external id was
+      // supplied. This prevents a retry from creating a second hidden plan.
+      const externalId = pass.externalId ?? pass.transactionId;
+      plan = await this.prisma.passPlan.upsert({
+        where: { externalId },
+        create: {
+          externalId,
           name: pass.name,
           slug: `${slugify(pass.name)}-${randomUUID().slice(0, 8)}`,
-          description: `Provisioned by Central Hub (${pass.externalId ?? "bundled pass"}).`,
+          description: `Provisioned by Central Hub (${externalId}).`,
           priceMinor: 0,
           currency: "GBP",
           durationDays: pass.durationDays,
@@ -344,6 +354,7 @@ export class MembershipSyncService {
           codeRedemptionEnabled: false,
           hidden: true,
         },
+        update: {},
       });
     }
 
@@ -430,29 +441,6 @@ export class MembershipSyncService {
         : null,
       revoked,
     };
-  }
-
-  private async resolvePassPlan(externalId: string | null, name: string) {
-    if (externalId) {
-      // Only a real UUID can be queried against the uuid id column; the
-      // upstream id may be a slug or a namespaced string.
-      if (UUID_PATTERN.test(externalId)) {
-        const byId = await this.prisma.passPlan.findUnique({
-          where: { id: externalId },
-        });
-        if (byId) return byId;
-      }
-      const bySlug = await this.prisma.passPlan.findUnique({
-        where: { slug: externalId },
-      });
-      if (bySlug) return bySlug;
-    }
-    if (name.trim()) {
-      return this.prisma.passPlan.findFirst({
-        where: { name: { equals: name.trim(), mode: "insensitive" } },
-      });
-    }
-    return null;
   }
 
   private async activatePlan(input: {

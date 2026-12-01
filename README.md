@@ -252,6 +252,17 @@ over if the membership/pass/trial is still active.
   `BusinessPlan` row (`accessSource`, `externalPlanId`, `membershipName`,
   `accessExpiresAt`, `programmeTasks`, `centralQuotas`). `plan.planId` is mapped
   to a published local plan when the IDs match, otherwise to the plan name.
+- `CentralPassProvisionerService` runs before the plan is read. A
+  `DIRECT_PACKAGE` entitlement (or an active Groups `PlatformPackage` in the
+  introspection `packages` array) creates or refreshes a `PassGrant` with
+  `source = CENTRAL` and `transactionId = CENTRAL-DIRECT:<externalId>`. Plans
+  and memberships still win in the resolver; the pass remains in the ledger as
+  the fallback and resumes when the plan/membership ends.
+- The access-pass catalogue is published to Central Hub at
+  `GET /api/v1/system/access-pass-plans` (API-key guarded). Each plan's
+  `externalId` is the immutable id Central stores as `externalPlanId`; it
+  defaults to the slug. Configure the URL in Console as
+  `metadata.accessPassPlansEndpoint`.
 - The entitlement is revalidated at most every five minutes using
   `MCOM_API_KEY` (`GET /api/v1/auth/sso/entitlement`). Set the key or background
   revalidation is skipped.
@@ -266,10 +277,16 @@ over if the membership/pass/trial is still active.
   is kept in the cached entitlement and resumes automatically afterwards.
   Sign-in enforcement also accepts a valid local plan when Central Hub reports
   no active entitlement.
+- The access-passes page has a **Refresh access** button
+  (`POST /api/access-passes/refresh`) and a deep link to the Central Hub store
+  (`MCOM_ACCESS_PASS_STORE_URL`). `MCOM_PLATFORM_ALIASES` lists the names Central
+  may use for this app in the introspection `packages` array.
 
-Plan/access-pass IDs should be stable and published in the local catalogue
+Plan IDs should be stable and published in the local `Plan` catalogue
 (`/admin/plans`). A Central Hub plan whose ID matches a local plan inherits that
-plan's name, variant, quotas and group-creation rights.
+plan's name, variant, quotas and group-creation rights. Access-pass IDs are
+published from `/admin/access-passes`; the `externalId` is immutable once a pass
+has been bundled upstream.
 
 ### Plan limits and capabilities
 
