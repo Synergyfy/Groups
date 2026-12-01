@@ -4,6 +4,10 @@ import { Prisma } from "../generated/prisma/client.js";
 import { jsonObject } from "../admin/admin.mappers.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { activatePlanTx } from "../business/plan-activation.js";
+import {
+  grantPassTx,
+  issuePassCodeTx,
+} from "../access-passes/pass-grant.service.js";
 import { addDays } from "./payments.utils.js";
 
 export interface SettlementHandle {
@@ -78,6 +82,8 @@ export class PaymentSettlementService {
           await this.applyPlanAccess(tx, current);
         } else if (current.purpose === "GROUP_CONTRIBUTION") {
           await this.applyGroupContribution(tx, current);
+        } else if (current.purpose === "ACCESS_PASS") {
+          await this.applyAccessPass(tx, current);
         }
 
         const updated = await tx.payment.findUniqueOrThrow({
@@ -170,6 +176,107 @@ export class PaymentSettlementService {
         detail: `MCOM Pay ${payment.method} payment of ${(Number(payment.amountMinor) / 100).toFixed(2)} GBP for ${String(
           snapshot.planName ?? "plan",
         )} access (${accessDays} days)`,
+      },
+    });
+  }
+
+  private async applyAccessPass(
+    tx: Prisma.TransactionClient,
+    payment: Payment,
+  ) {
+    const snapshot = jsonObject(payment.planSnapshot);
+    if (!payment.businessId || !payment.userId) {
+      throw new Error("Access-pass payment is missing its business or user.");
+    }
+
+    const business = await tx.business.findUnique({
+      where: { id: payment.businessId },
+    });
+    if (!business) throw new Error("Business for this payment no longer exists.");
+
+    const passPlanId =
+      typeof snapshot.passPlanId === "string"
+        ? snapshot.passPlanId
+        : payment.planId;
+    const plan = passPlanId
+      ? await tx.passPlan.findUnique({ where: { id: passPlanId } })
+      : null;
+    if (!plan) throw new Error("The access pass for this payment no longer exists.");
+
+    const activation = String(snapshot.activation ?? "NOW");
+    const metadata = jsonObject(payment.metadata);
+
+    if (activation === "CODE") {
+      const email = String(snapshot.email ?? business.email);
+      const code = await issuePassCodeTx(tx, {
+        plan,
+        businessId: business.id,
+        email,
+        assignedEmail: email,
+        restrictToAssignedUser: true,
+        note: "Purchased access pass code",
+      });
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          metadata: {
+            ...metadata,
+            passCodeId: code.id,
+            passCode: code.code,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: "plan-payment",
+          actorId: payment.userId,
+          actorName: business.name,
+          targetType: "pass-code",
+          targetId: code.id,
+          targetName: code.code,
+          detail: `Purchased ${plan.name} access pass as a code`,
+        },
+      });
+      return;
+    }
+
+    const rawStart =
+      typeof snapshot.startsAt === "string" ? new Date(snapshot.startsAt) : null;
+    const startsAt =
+      activation === "AFTER_PLAN" && rawStart && !Number.isNaN(rawStart.getTime())
+        ? rawStart
+        : new Date();
+
+    const grant = await grantPassTx(tx, {
+      businessId: business.id,
+      plan,
+      source: "PURCHASE",
+      paymentId: payment.id,
+      transactionId: payment.reference,
+      paymentProvider: payment.provider,
+      startsAt,
+    });
+
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        metadata: {
+          ...metadata,
+          passGrantId: grant.id,
+          passActivation: activation,
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        action: "plan-payment",
+        actorId: payment.userId,
+        actorName: business.name,
+        targetType: "pass-grant",
+        targetId: grant.id,
+        targetName: grant.planName,
+        detail: `MCOM Pay ${payment.method} payment of ${(Number(payment.amountMinor) / 100).toFixed(2)} GBP for ${grant.planName} access pass (${grant.durationDays} days)`,
       },
     });
   }

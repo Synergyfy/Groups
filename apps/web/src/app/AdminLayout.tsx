@@ -5,6 +5,7 @@ import {
   Mail,
   MapPin,
   SlidersHorizontal,
+  Ticket,
   Users,
 } from "lucide-react";
 import { useEffect } from "react";
@@ -19,41 +20,55 @@ const ADMIN_NAV: NavSection[] = [
     title: "Admin Dashboard",
     items: [
       {
+        id: "admin.overview",
         to: "/admin/overview",
         label: "Overview",
         icon: <LayoutDashboard className="size-4" />,
         end: true,
       },
       {
+        id: "admin.users",
         to: "/admin/users",
         label: "Users",
         icon: <Users className="size-4" />,
         end: true,
       },
       {
+        id: "admin.groups",
         to: "/admin/groups",
         label: "Groups",
         icon: <FolderKanban className="size-4" />,
       },
       {
+        id: "admin.invitations",
         to: "/admin/invitations",
         label: "Invitations",
         icon: <Mail className="size-4" />,
         end: true,
       },
       {
+        id: "admin.locations",
         to: "/admin/locations",
         label: "Locations",
         icon: <MapPin className="size-4" />,
         end: true,
       },
       {
+        id: "admin.plans",
         to: "/admin/plans",
         label: "Plans",
         icon: <Crown className="size-4" />,
         end: true,
       },
       {
+        id: "admin.access-passes",
+        to: "/admin/access-passes",
+        label: "Access Passes",
+        icon: <Ticket className="size-4" />,
+        end: true,
+      },
+      {
+        id: "admin.settings-reports",
         to: "/admin/settings-reports",
         label: "Settings and Reports",
         icon: <SlidersHorizontal className="size-4" />,
@@ -64,11 +79,11 @@ const ADMIN_NAV: NavSection[] = [
 ];
 
 const ADMIN_BOTTOM_NAV: BottomNavItem[] = [
-  { to: "/admin/overview", label: "Overview", icon: <LayoutDashboard className="size-5" /> },
-  { to: "/admin/users", label: "Users", icon: <Users className="size-5" /> },
-  { to: "/admin/groups", label: "Groups", icon: <FolderKanban className="size-5" /> },
-  { to: "/admin/invitations", label: "Invites", icon: <Mail className="size-5" /> },
-  { to: "/admin/plans", label: "Plans", icon: <Crown className="size-5" /> },
+  { id: "admin.overview", to: "/admin/overview", label: "Overview", icon: <LayoutDashboard className="size-5" /> },
+  { id: "admin.users", to: "/admin/users", label: "Users", icon: <Users className="size-5" /> },
+  { id: "admin.groups", to: "/admin/groups", label: "Groups", icon: <FolderKanban className="size-5" /> },
+  { id: "admin.invitations", to: "/admin/invitations", label: "Invites", icon: <Mail className="size-5" /> },
+  { id: "admin.plan", to: "/admin/plans", label: "Plans", icon: <Crown className="size-5" /> },
 ];
 
 export default function AdminLayout() {

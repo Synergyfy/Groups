@@ -63,6 +63,17 @@ export class MembershipSnapshotDto {
 export class MembershipPackageDto {
   @IsOptional()
   @IsString()
+  @MaxLength(200)
+  packageId?: string;
+
+  /** `membership` (default) or `access_pass`. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  productType?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   platform?: string;
 
@@ -85,6 +96,32 @@ export class MembershipPackageDto {
   @IsOptional()
   @IsObject()
   limits?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsObject()
+  configuration?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsObject()
+  accessPass?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  accessPassId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  accessPassName?: string;
+
+  @IsOptional()
+  @IsNumber()
+  durationDays?: number;
+
+  @IsOptional()
+  @IsString({ each: true })
+  features?: string[];
 
   @IsOptional()
   @IsISO8601()

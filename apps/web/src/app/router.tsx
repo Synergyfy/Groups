@@ -31,12 +31,14 @@ import MyLocationPage from "../features/platform/MyLocationPage";
 // import RewardsPage from "../features/platform/RewardsPage";
 import BusinessSettingsPage from "../features/settings/BusinessSettingsPage";
 import PlanPage from "../features/plan/PlanPage";
+import BusinessAccessPassesPage from "../features/access-passes/BusinessAccessPassesPage";
 import JourneyPage from "../journey/JourneyPage";
 import AdminOverviewPage from "../features/admin/AdminOverviewPage";
 import AdminLocationsPage from "../features/admin/AdminLocationsPage";
 import AdminUsersPage from "../features/admin/AdminUsersPage";
 import AdminGroupsHubPage from "../features/admin/AdminGroupsHubPage";
 import AdminPlansPage from "../features/admin/AdminPlansPage";
+import AdminAccessPassesPage from "../features/admin/AdminAccessPassesPage";
 import AdminSettingsReportsPage from "../features/admin/AdminSettingsReportsPage";
 import AdminGroupsDashboardPage from "../features/admin/AdminGroupsDashboardPage";
 import AdminGroupListPage from "../features/admin/AdminGroupListPage";
@@ -198,6 +200,10 @@ const businessRoutes = [
     element: <PlanPage />,
   },
   {
+    path: "access-passes",
+    element: <BusinessAccessPassesPage />,
+  },
+  {
     path: "journey",
     element: <JourneyPage />,
   },
@@ -220,6 +226,10 @@ const adminRoutes = [
   {
     path: "plans",
     element: <AdminPlansPage />,
+  },
+  {
+    path: "access-passes",
+    element: <AdminAccessPassesPage />,
   },
   {
     path: "settings-reports",

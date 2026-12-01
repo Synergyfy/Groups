@@ -17,6 +17,7 @@ import type { SessionUser } from "../auth/auth.types.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { fromMinorPence, toMinorPence } from "../common/money.js";
 import { CentralAccessService } from "./central-access.service.js";
+import { AccessEntitlementService } from "./access-entitlement.service.js";
 import { BusinessLocationService } from "./business-location.service.js";
 import {
   accessPreferenceFor,
@@ -57,6 +58,7 @@ export class BusinessContextService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly centralAccess: CentralAccessService,
+    private readonly accessEntitlement: AccessEntitlementService,
     private readonly location: BusinessLocationService,
   ) {}
 
@@ -87,11 +89,17 @@ export class BusinessContextService {
       });
     }
 
-    const plan = await this.findOrCreatePlan(
+    const resolvedPlan = await this.findOrCreatePlan(
       user,
       business,
       config,
       resolved.decision,
+    );
+    // Access passes are the fallback when no local plan/membership is live.
+    const plan = await this.accessEntitlement.project(business.id, resolvedPlan);
+    const entitlement = await this.accessEntitlement.resolve(
+      business.id,
+      plan,
     );
     await this.applyTemporaryAccessExpiry(user, business, plan, config);
     const partner = await this.prisma.partner.findFirst({
@@ -105,6 +113,7 @@ export class BusinessContextService {
       config,
       partner,
       centralAccess: resolved.decision,
+      entitlement,
     };
   }
 
@@ -320,6 +329,20 @@ export class BusinessContextService {
 
     if (!existing) {
       return this.createInitialPlan(user, business, config, centralDecision);
+    }
+
+    // An access-pass projection is kept intact unless a live local plan or a
+    // Central membership/trial takes over. The entitlement service then
+    // validates the pass and restores the local plan when it ends.
+    if (existing.accessSource === "access_pass") {
+      const local = localPlanSnapshot(existing);
+      const centralAvailable =
+        Boolean(centralDecision?.allowed) &&
+        centralDecision?.source !== "none" &&
+        !isExpired(centralDecision?.expiresAt);
+      if (!isLocalSnapshotActive(local) && !centralAvailable) {
+        return existing;
+      }
     }
 
     const now = Date.now();

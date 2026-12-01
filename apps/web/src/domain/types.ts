@@ -492,6 +492,7 @@ export interface GroupCreationRules {
  */
 export interface PlanAccess {
   ownerId: string;
+  planId?: string;
   variant: PlanVariant;
   planName: string;
   status: "Active" | "Pending" | "Expired";
@@ -523,6 +524,18 @@ export interface PlanAccess {
   quotas?: Record<string, unknown>;
   limits?: Record<string, unknown>;
   features?: string[];
+  featureFlags?: Record<string, boolean>;
+  disabledNavIds?: string[];
+  pass?: {
+    id: string;
+    planId: string;
+    planName: string;
+    startsAt?: string;
+    expiresAt: string;
+    daysRemaining: number;
+    price?: number;
+    currency: string;
+  };
 }
 
 export interface AdminConfig {

@@ -86,6 +86,7 @@ export class BusinessPlatformService {
       business: mapBusiness(ctx.business),
       plan: mapBusinessPlan(ctx.plan),
       access: toPlanAccess(ctx.plan),
+      entitlement: ctx.entitlement,
       canCreateGroups: canCreateGroups(
         ctx.plan,
         ctx.config.groupCreationRules,
@@ -197,6 +198,7 @@ export class BusinessPlatformService {
     return {
       plan: mapBusinessPlan(ctx.plan),
       access: toPlanAccess(ctx.plan),
+      entitlement: ctx.entitlement,
       canCreateGroups: canCreateGroups(
         ctx.plan,
         ctx.config.groupCreationRules,
@@ -258,6 +260,26 @@ export class BusinessPlatformService {
       throw new BadRequestException(
         `${plan.name} is not available for activation.`,
       );
+    }
+
+    // The same plan cannot be activated again while it is still live, but a
+    // different plan is always allowed.
+    const requestedName = (plan?.name ?? dto.planName ?? "").trim().toLowerCase();
+    const samePlanVariant = normalizeVariant(
+      plan?.variant ?? dto.variant ?? ctx.plan.variant,
+    );
+    if (
+      ctx.entitlement.kind === "plan" &&
+      requestedName &&
+      ((plan?.id && ctx.plan.planId === plan.id) ||
+        (ctx.plan.planName.trim().toLowerCase() === requestedName &&
+          normalizeVariant(ctx.plan.variant) === samePlanVariant))
+    ) {
+      throw new ConflictException({
+        code: "PLAN_ALREADY_ACTIVE",
+        message: `${plan?.name ?? dto.planName ?? "This plan"} is already active on your account. Choose a different plan instead.`,
+        expiresAt: ctx.plan.accessExpiresAt?.toISOString() ?? null,
+      });
     }
 
     const rules = ctx.config.groupCreationRules;
@@ -1033,6 +1055,9 @@ export class BusinessPlatformService {
   }
 
   private async groupQuota(ctx: BusinessContext) {
+    if (ctx.entitlement?.kind === "pass") {
+      return Number(ctx.entitlement.quotas.maxGroups ?? 0);
+    }
     const plan = ctx.plan.planId
       ? await this.prisma.plan.findUnique({
           where: { id: ctx.plan.planId },
@@ -1049,6 +1074,9 @@ export class BusinessPlatformService {
   }
 
   private async circleQuota(ctx: BusinessContext) {
+    if (ctx.entitlement?.kind === "pass") {
+      return Number(ctx.entitlement.quotas.maxCircles ?? 0);
+    }
     const plan = ctx.plan.planId
       ? await this.prisma.plan.findUnique({
           where: { id: ctx.plan.planId },

@@ -44,6 +44,16 @@ import {
   contributionPeriodKey,
   dayKey,
 } from "./payments.utils.js";
+import type { PurchasePassDto } from "../access-passes/dto/access-pass.dto.js";
+import {
+  grantPassTx,
+  issuePassCodeTx,
+} from "../access-passes/pass-grant.service.js";
+import {
+  mapPassCode,
+  mapPassGrant,
+  mapPassPlan,
+} from "../access-passes/access-pass.mappers.js";
 
 type Payer =
   | {
@@ -118,6 +128,21 @@ export class PaymentsService {
     const accessDays = planAccessDays(variant);
     const amountMinor = BigInt(plan.priceMinor);
     const now = new Date();
+
+    // The same plan cannot be paid for twice while it is still live. A
+    // different plan is always allowed.
+    if (
+      ctx.entitlement.kind === "plan" &&
+      (ctx.plan.planId === plan.id ||
+        (ctx.plan.planName.trim().toLowerCase() === plan.name.trim().toLowerCase() &&
+          normalizeVariant(ctx.plan.variant) === variant))
+    ) {
+      throw new ConflictException({
+        code: "PLAN_ALREADY_ACTIVE",
+        message: `${plan.name} ${variant} is already active on your account. Choose a different plan instead.`,
+        expiresAt: ctx.plan.accessExpiresAt?.toISOString() ?? null,
+      });
+    }
 
     // No payment is required when the platform is configured for free access.
     if (!rules.requirePaidAccess || plan.priceMinor <= 0) {
@@ -231,6 +256,215 @@ export class PaymentsService {
       clientSecret: result.clientSecret ?? null,
       approvalUrl: result.approvalUrl ?? null,
       alreadyPaid: false,
+      payee: this.payeeFromPayment(payment),
+    };
+  }
+
+  // ─── ACCESS PASSES ───────────────────────────────────────────────────────
+
+  async createAccessPassPayment(user: SessionUser, dto: PurchasePassDto) {
+    this.assertPaymentsEnabled();
+    const ctx = await this.context.resolve(user);
+    const now = new Date();
+
+    const plan = await this.prisma.passPlan.findUnique({
+      where: { id: dto.passPlanId },
+    });
+    if (!plan) {
+      throw new NotFoundException(`Access pass ${dto.passPlanId} not found`);
+    }
+    if (!plan.isActive || plan.hidden) {
+      throw new BadRequestException(
+        `${plan.name} is not currently available.`,
+      );
+    }
+    if (!plan.purchaseEnabled) {
+      throw new BadRequestException(
+        `${plan.name} cannot be purchased right now.`,
+      );
+    }
+
+    // A business cannot pay for the same pass twice while it is still live.
+    const activeGrant = await this.prisma.passGrant.findFirst({
+      where: {
+        businessId: ctx.business.id,
+        planId: plan.id,
+        status: "ACTIVE",
+        expiresAt: { gt: now },
+      },
+      select: { id: true, expiresAt: true },
+    });
+    if (activeGrant) {
+      throw new ConflictException({
+        code: "PASS_ALREADY_ACTIVE",
+        message: `${plan.name} is already active on your account. You can buy a different pass instead.`,
+        expiresAt: activeGrant.expiresAt.toISOString(),
+      });
+    }
+
+    const planEndsAt =
+      ctx.entitlement.kind === "plan" ? ctx.plan.accessExpiresAt : null;
+    if (dto.activation === "AFTER_PLAN" && !planEndsAt) {
+      throw new BadRequestException({
+        code: "PLAN_END_UNKNOWN",
+        message:
+          "Your current plan has no fixed end date, so this pass cannot be scheduled for later. Activate it now or keep it as a code.",
+      });
+    }
+    const startsAt =
+      dto.activation === "AFTER_PLAN" && planEndsAt ? planEndsAt : now;
+
+    const snapshot = {
+      kind: "access_pass",
+      passPlanId: plan.id,
+      passPlanName: plan.name,
+      durationDays: plan.durationDays,
+      activation: dto.activation,
+      startsAt: startsAt.toISOString(),
+      planEndsAt: planEndsAt?.toISOString() ?? null,
+      configuration: plan.configuration,
+      features: plan.features,
+      priceMinor: plan.priceMinor,
+      currency: plan.currency,
+      businessId: ctx.business.id,
+      email: ctx.user.email.trim().toLowerCase(),
+    };
+
+    const amountMinor = BigInt(plan.priceMinor);
+
+    // Free passes never touch the payment provider.
+    if (amountMinor <= 0n) {
+      const result = await this.prisma.$transaction(async (tx) => {
+        if (dto.activation === "CODE") {
+          const code = await issuePassCodeTx(tx, {
+            plan,
+            businessId: ctx.business.id,
+            email: ctx.user.email,
+            assignedEmail: ctx.user.email,
+            restrictToAssignedUser: true,
+            note: `Free pass purchased as a code`,
+          });
+          await tx.auditLog.create({
+            data: {
+              action: "plan-payment",
+              actorId: ctx.user.id,
+              actorName: ctx.business.name,
+              targetType: "pass-code",
+              targetId: code.id,
+              targetName: code.code,
+              detail: `Free ${plan.name} pass issued as a code`,
+            },
+          });
+          return { code: mapPassCode(code) };
+        }
+
+        const grant = await grantPassTx(tx, {
+          businessId: ctx.business.id,
+          plan,
+          source: "PURCHASE",
+          startsAt,
+          transactionId: `FREE-${randomUUID()}`,
+        });
+        await tx.auditLog.create({
+          data: {
+            action: "plan-payment",
+            actorId: ctx.user.id,
+            actorName: ctx.business.name,
+            targetType: "pass-grant",
+            targetId: grant.id,
+            targetName: grant.planName,
+            detail: `Free ${plan.name} access pass granted (${plan.durationDays} days)`,
+          },
+        });
+        return { grant: mapPassGrant(grant) };
+      });
+
+      return {
+        payment: null,
+        activated: true,
+        passPlan: mapPassPlan(plan),
+        ...result,
+      };
+    }
+
+    const payer = await this.loadPayer(user);
+    if (dto.method === PaymentMethod.WALLET && !payer.mcomUserId) {
+      throw new BadRequestException(
+        "MCOM Wallet requires a Central Hub user id. Sign in through MCOM SSO and try again.",
+      );
+    }
+
+    const checkoutRef = dto.checkoutRef?.trim() || randomUUID();
+    const dedupeKey = `pass:${ctx.business.id}:${plan.id}:${checkoutRef}`;
+    const existing = await this.prisma.payment.findUnique({
+      where: { dedupeKey },
+    });
+    if (existing) {
+      if (existing.status === "PAID") {
+        return this.withProviderHandle(existing, true);
+      }
+      if (
+        existing.status === "PENDING" &&
+        existing.method === dto.method
+      ) {
+        return this.withProviderHandle(existing, false);
+      }
+      await this.prisma.payment.update({
+        where: { id: existing.id },
+        data: { dedupeKey: null },
+      });
+    }
+
+    const paymentId = randomUUID();
+    const payment = await this.insertPayment({
+      id: paymentId,
+      purpose: PaymentPurpose.ACCESS_PASS,
+      method: dto.method as PaymentMethod,
+      amountMinor,
+      currency: plan.currency || "GBP",
+      reference: `GRP-PASS-${paymentId}`,
+      idempotencyKey: `mcom-group-pass-${paymentId}`,
+      dedupeKey,
+      businessId: ctx.business.id,
+      userId: ctx.user.id,
+      planId: plan.id,
+      planSnapshot: snapshot as Prisma.InputJsonValue,
+      metadata: {
+        purpose: "ACCESS_PASS",
+        businessId: ctx.business.id,
+        passPlanId: plan.id,
+        activation: dto.activation,
+        checkoutRef,
+        mcomPay: {
+          intent: "PURCHASE",
+          payerUserId: payer.mcomUserId ?? null,
+        },
+      },
+    });
+
+    const result = await this.createCentralCharge(payment, {
+      method: dto.method as PaymentMethod,
+      description: `247GBS Groups — ${plan.name} access pass (${plan.durationDays} days)`,
+      intent: "PURCHASE",
+      mcomUserId: payer.mcomUserId ?? undefined,
+    });
+
+    if (result.charge.status === "paid") {
+      const settled = await this.settlement.settlePaid(payment, {
+        provider: result.charge.provider ?? undefined,
+        providerRef: result.charge.providerRef ?? undefined,
+        mcomChargeId: result.charge.id,
+        amountMinor: result.charge.amountMinor,
+      });
+      return this.withProviderHandle(settled, true);
+    }
+
+    return {
+      payment: this.mapPayment(await this.reload(payment.id)),
+      clientSecret: result.clientSecret ?? null,
+      approvalUrl: result.approvalUrl ?? null,
+      alreadyPaid: false,
+      passPlan: mapPassPlan(plan),
       payee: this.payeeFromPayment(payment),
     };
   }
@@ -875,9 +1109,9 @@ export class PaymentsService {
 
   private async reconstructChargeInput(payment: Payment) {
     const snapshot = jsonObject(
-      payment.purpose === "PLAN_ACCESS"
-        ? payment.planSnapshot
-        : payment.groupSnapshot,
+      payment.purpose === "GROUP_CONTRIBUTION"
+        ? payment.groupSnapshot
+        : payment.planSnapshot,
     );
     const mcomPay = jsonObject(jsonObject(payment.metadata).mcomPay);
     let mcomUserId = this.paymentMcomUserId(payment);

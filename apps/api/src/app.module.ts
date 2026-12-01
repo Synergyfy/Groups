@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { ScheduleModule } from "@nestjs/schedule";
 import { fileURLToPath } from "node:url";
+import { AccessPassesModule } from "./access-passes/access-passes.module.js";
 import { AdminModule } from "./admin/admin.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { BusinessModule } from "./business/business.module.js";
@@ -26,6 +28,7 @@ import { SystemModule } from "./system/system.module.js";
         fileURLToPath(new URL("../.env", import.meta.url)),
       ],
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,
     GroupsModule,
@@ -40,6 +43,7 @@ import { SystemModule } from "./system/system.module.js";
     PaymentsModule,
     ProfileSyncModule,
     MembershipSyncModule,
+    AccessPassesModule,
     SystemModule,
   ],
 })

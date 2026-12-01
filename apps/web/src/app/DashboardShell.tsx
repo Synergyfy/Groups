@@ -36,7 +36,8 @@ export default function DashboardShell({ sectionLabel, nav, bottomNav, wide = fa
   // The plan gate is a single-task flow and has no dashboard tour either.
   const showJourney =
     !location.pathname.startsWith("/admin") &&
-    !location.pathname.startsWith("/business/plan");
+    !location.pathname.startsWith("/business/plan") &&
+    !location.pathname.startsWith("/business/access-passes");
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip">
