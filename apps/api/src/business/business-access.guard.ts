@@ -12,6 +12,7 @@ import { BusinessContextService } from "./business-context.service.js";
 import { ALLOW_LOCKED_BUSINESS_ACCESS } from "./business-access.decorator.js";
 import { isPlanActive } from "./business.rules.js";
 
+
 /**
  * Enforces the plan gate at the API boundary: every dashboard route requires
  * an active, unexpired plan, an accepted access agreement, and — when the
@@ -45,7 +46,9 @@ export class BusinessAccessGuard implements CanActivate {
       ctx.plan.accessExpiresAt &&
         ctx.plan.accessExpiresAt.getTime() <= Date.now(),
     );
-    const centralSource = ctx.plan.accessSource !== "local";
+    const passSource = ctx.plan.accessSource === "access_pass";
+    const centralSource =
+      ctx.plan.accessSource === "membership" || ctx.plan.accessSource === "trial";
     const centralDenied =
       centralSource &&
       ctx.centralAccess !== null &&
@@ -58,8 +61,9 @@ export class BusinessAccessGuard implements CanActivate {
       (expired ? "ACCESS_EXPIRED" : "PLAN_REQUIRED");
 
     // Every business route except the plan/purchase endpoints requires an
-    // active, unexpired plan. This is the central gate for the whole dashboard.
-    if (!isPlanActive(ctx.plan)) {
+    // active, unexpired plan or access pass. This is the central gate for the
+    // whole dashboard.
+    if (ctx.entitlement.kind === "none") {
       throw new HttpException(
         {
           code: denialReason,
@@ -78,7 +82,7 @@ export class BusinessAccessGuard implements CanActivate {
 
     // The local plan agreement covers access bought in this app. A membership,
     // access pass or trial purchased in Central Hub already carries access.
-    if (!centralSource && !ctx.plan.agreementAccepted) {
+    if (!centralSource && !passSource && !ctx.plan.agreementAccepted) {
       throw new ForbiddenException({
         code: "AGREEMENT_REQUIRED",
         message:
@@ -115,6 +119,8 @@ export class BusinessAccessGuard implements CanActivate {
       rules.requirePaidAccess &&
       (!ctx.plan.paid || expired) &&
       !trialActive &&
+      !centralSource &&
+      !passSource &&
       paymentForPermanent
     ) {
       throw new HttpException(

@@ -131,6 +131,18 @@ export interface PlanAccessView {
   quotas?: Record<string, unknown>;
   limits?: Record<string, unknown>;
   features?: string[];
+  featureFlags?: Record<string, boolean>;
+  disabledNavIds?: string[];
+  pass?: {
+    id: string;
+    planId: string;
+    planName: string;
+    startsAt?: string;
+    expiresAt: string;
+    daysRemaining: number;
+    price?: number;
+    currency: string;
+  };
 }
 
 export type CentralAccessSource =
@@ -199,6 +211,8 @@ export interface BusinessContext {
   partner: Partner | null;
   /** Present when Central Hub granted access or gave a denial reason. */
   centralAccess?: import("../auth/entitlement-access.js").AccessDecision | null;
+  /** The single effective entitlement: plan, access pass, or none. */
+  entitlement: import("./access-entitlement.service.js").EffectiveEntitlement;
 }
 
 

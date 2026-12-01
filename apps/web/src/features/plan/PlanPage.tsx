@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
@@ -45,6 +45,10 @@ export default function PlanPage() {
   const navigate = useNavigate();
   const business = useBusinessData();
   const rules = business.plan?.rules ?? state.adminConfig.groupCreationRules;
+  useEffect(() => {
+    // The SSO callback leaves its "Signing In" title behind; name this page.
+    document.title = "247 GBS · Plan";
+  }, []);
   const [now] = useState(() => Date.now());
   const accessExpired =
     state.plan.status === "Expired" ||
@@ -125,9 +129,20 @@ export default function PlanPage() {
     planCanCreateGroups(rules, plan.name, plan.variant);
   const creationCombos = creationRightsCombos(rules);
 
+  // The same plan cannot be bought again while it is still live. A different
+  // plan is always allowed.
+  const sameAsActivePlan = Boolean(
+    hasActivePlan &&
+      selected &&
+      (state.plan.planId === selected.id ||
+        (state.plan.planName.trim().toLowerCase() ===
+          selected.name.trim().toLowerCase() &&
+          state.plan.variant === selected.variant)),
+  );
+
   // A business with both a local purchase and a Central Hub membership can
   // choose which one is active; buying a plan here always switches back to it.
-  const canSubmit = Boolean(selected) && agreed;
+  const canSubmit = Boolean(selected) && agreed && !sameAsActivePlan;
 
   const selectVariant = (next: string) => {
     const nextVariant = next as PlanVariant;
@@ -387,6 +402,9 @@ export default function PlanPage() {
                 <p className="text-[11px] text-slate-400">
                   {state.plan.planName || "Plan"} · {state.plan.variant} ·{" "}
                   {accessDaysLabel(state.plan.accessDays)} access
+                  {state.plan.accessExpiresAt
+                    ? ` · ends ${formatDate(state.plan.accessExpiresAt)}`
+                    : ""}
                 </p>
               </div>
             </div>
@@ -472,6 +490,13 @@ export default function PlanPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
               {variantPlans.map((plan) => {
                 const selectedCard = plan.id === selected?.id;
+                const activeCard = Boolean(
+                  hasActivePlan &&
+                    (state.plan.planId === plan.id ||
+                      (state.plan.planName.trim().toLowerCase() ===
+                        plan.name.trim().toLowerCase() &&
+                        state.plan.variant === plan.variant)),
+                );
                 const canCreate = eligible(plan);
                 const target = planRecruitmentTarget(rules, plan.name, plan.variant);
                 const features = plan.features.filter((feature) => feature.trim().length > 0);
@@ -508,6 +533,7 @@ export default function PlanPage() {
                         <Crown className="size-3" />
                         {plan.name}
                       </span>
+                      {activeCard && <Badge variant="success">Active</Badge>}
                       <span
                         className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                           selectedCard
@@ -609,13 +635,15 @@ export default function PlanPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
                 <Users className="size-3.5" />
-                {selected
-                  ? entered
-                    ? `${selected.name} selected · current plan: ${
-                        state.plan.planName || "active"
-                      }`
-                    : `${selected.name} selected · £${selectedPrice} access fee due now`
-                  : "Select a plan to continue"}
+                {sameAsActivePlan
+                  ? `${selected?.name} ${selected?.variant} is already active — choose a different plan.`
+                  : selected
+                    ? entered
+                      ? `${selected.name} selected · current plan: ${
+                          state.plan.planName || "active"
+                        }`
+                      : `${selected.name} selected · £${selectedPrice} access fee due now`
+                    : "Select a plan to continue"}
               </p>
               <Button
                 variant="primary"
@@ -626,9 +654,11 @@ export default function PlanPage() {
                 <CheckCircle2 className="size-4" />
                 {submitting
                   ? "Activating…"
-                  : entered
-                    ? `Update plan · pay £${selectedPrice}`
-                    : `Pay £${selectedPrice} & enter dashboard`}
+                  : sameAsActivePlan
+                    ? "This plan is already active"
+                    : entered
+                      ? `Buy a different plan · pay £${selectedPrice}`
+                      : `Pay £${selectedPrice} & enter dashboard`}
               </Button>
             </div>
           </CardBody>

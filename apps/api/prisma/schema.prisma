@@ -27,51 +27,51 @@ enum UserRole {
 }
 
 model User {
-  id                      String       @id @default(uuid()) @db.Uuid
-  mcomUserId              String?      @unique @map("mcom_user_id")
-  email                   String       @unique
-  firstName               String?      @map("first_name")
-  lastName                String?      @map("last_name")
-  fullName                String?      @map("full_name")
-  displayName             String?      @map("display_name")
-  jobTitle                String?      @map("job_title")
-  avatarUrl               String?      @map("avatar_url")
-  phone                   String?
-  address                 String?
-  postcode                String?
-  country                 String?
-  role                    UserRole
-  profileType             String?      @map("profile_type")
-  isAffiliate             Boolean      @default(false) @map("is_affiliate")
-  passwordHash            String?      @map("password_hash")
-  businessId              String?      @map("business_id")
-  businessName            String?      @map("business_name")
-  membershipLevel         String?      @map("membership_level")
-  membershipTier          String?      @map("membership_tier")
-  membershipStatus        String?      @map("membership_status")
-  membershipPlanName      String?      @map("membership_plan_name")
-  membershipExpiresAt     DateTime?    @map("membership_expires_at")
-  trialAccessExpiresAt    DateTime?    @map("trial_access_expires_at")
-  businessProfile         Json?        @map("business_profile")
-  customerProfile         Json?        @map("customer_profile")
-  agentProfile            Json?        @map("agent_profile")
-  consultantProfile       Json?        @map("consultant_profile")
-  accountManagerProfile   Json?        @map("account_manager_profile")
-  entitlement              Json?
-  entitlementCheckedAt    DateTime?    @map("entitlement_checked_at")
-  lastLoginAt             DateTime?    @map("last_login_at")
+  id                    String    @id @default(uuid()) @db.Uuid
+  mcomUserId            String?   @unique @map("mcom_user_id")
+  email                 String    @unique
+  firstName             String?   @map("first_name")
+  lastName              String?   @map("last_name")
+  fullName              String?   @map("full_name")
+  displayName           String?   @map("display_name")
+  jobTitle              String?   @map("job_title")
+  avatarUrl             String?   @map("avatar_url")
+  phone                 String?
+  address               String?
+  postcode              String?
+  country               String?
+  role                  UserRole
+  profileType           String?   @map("profile_type")
+  isAffiliate           Boolean   @default(false) @map("is_affiliate")
+  passwordHash          String?   @map("password_hash")
+  businessId            String?   @map("business_id")
+  businessName          String?   @map("business_name")
+  membershipLevel       String?   @map("membership_level")
+  membershipTier        String?   @map("membership_tier")
+  membershipStatus      String?   @map("membership_status")
+  membershipPlanName    String?   @map("membership_plan_name")
+  membershipExpiresAt   DateTime? @map("membership_expires_at")
+  trialAccessExpiresAt  DateTime? @map("trial_access_expires_at")
+  businessProfile       Json?     @map("business_profile")
+  customerProfile       Json?     @map("customer_profile")
+  agentProfile          Json?     @map("agent_profile")
+  consultantProfile     Json?     @map("consultant_profile")
+  accountManagerProfile Json?     @map("account_manager_profile")
+  entitlement           Json?
+  entitlementCheckedAt  DateTime? @map("entitlement_checked_at")
+  lastLoginAt           DateTime? @map("last_login_at")
   /// Central Hub SSO access token (encrypted at rest). Kept server-side so the
   /// app can exchange it for scoped Central Hub chat credentials.
-  mcomAccessToken         String?      @map("mcom_access_token")
+  mcomAccessToken       String?   @map("mcom_access_token")
   /// Central Hub SSO refresh token (encrypted at rest) used to renew the
   /// access token without sending the user back through SSO.
-  mcomRefreshToken        String?      @map("mcom_refresh_token")
+  mcomRefreshToken      String?   @map("mcom_refresh_token")
   /// When the stored Central Hub access token stops being valid.
-  mcomTokenExpiresAt      DateTime?    @map("mcom_token_expires_at")
-  createdAt               DateTime     @default(now()) @map("created_at")
-  updatedAt               DateTime     @updatedAt @map("updated_at")
+  mcomTokenExpiresAt    DateTime? @map("mcom_token_expires_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  payments                Payment[]
+  payments Payment[]
 
   @@index([role])
   @@map("users")
@@ -197,11 +197,12 @@ model Business {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  plan             BusinessPlan?
+  plan            BusinessPlan?
   networkLists    NetworkList[]
   networkContacts NetworkContact[]
   circles         Circle[]
   payments        Payment[]
+  passGrants      PassGrant[]
 
   @@index([status])
   @@index([tier])
@@ -219,6 +220,10 @@ model Business {
 model BusinessPlan {
   id                String    @id @default(uuid()) @db.Uuid
   businessId        String    @unique @map("business_id")
+  /// The access-pass grant currently projected onto this row, if any.
+  activePassGrantId String?   @map("active_pass_grant_id")
+  /// Snapshot of the effective access pass (name, expiry, config, limits).
+  passAccess        Json?     @map("pass_access")
   variant           String    @default("Standard")
   planId            String?   @map("plan_id")
   planName          String    @default("") @map("plan_name")
@@ -329,19 +334,19 @@ model NetworkListMembership {
 /// A business-owned group circle. Mirrors GroupCircle in the web domain but is
 /// owned by the business rather than a group.
 model Circle {
-  id               String   @id @default(uuid()) @db.Uuid
-  businessId       String   @map("business_id")
-  type             String
-  config           Json
-  memberIds        String[] @default([]) @map("member_ids")
-  sourceListIds    String[] @default([]) @map("source_list_ids")
-  status           String   @default("Active")
+  id                 String   @id @default(uuid()) @db.Uuid
+  businessId         String   @map("business_id")
+  type               String
+  config             Json
+  memberIds          String[] @default([]) @map("member_ids")
+  sourceListIds      String[] @default([]) @map("source_list_ids")
+  status             String   @default("Active")
   /// The Central Hub group conversation of this circle, once it has one. The
   /// business that owns the circle is the group owner and admin; the circle
   /// members are group members.
-  chatConversationId String? @map("chat_conversation_id")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  chatConversationId String?  @map("chat_conversation_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
   business     Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
   activities   CircleActivity[]
@@ -382,18 +387,18 @@ model CircleActivity {
 }
 
 model Partner {
-  id           String   @id
-  businessId   String   @map("business_id")
-  businessName String   @map("business_name")
-  tier         String   @default("Free")
-  status       String   @default("Active")
-  joinedAt     DateTime @default(now()) @map("joined_at")
-  programmeId  String?  @map("programme_id")
-  feeMonthlyMinor Int  @default(0) @map("fee_monthly_minor")
-  permissions  Json
-  notes        String?
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id              String   @id
+  businessId      String   @map("business_id")
+  businessName    String   @map("business_name")
+  tier            String   @default("Free")
+  status          String   @default("Active")
+  joinedAt        DateTime @default(now()) @map("joined_at")
+  programmeId     String?  @map("programme_id")
+  feeMonthlyMinor Int      @default(0) @map("fee_monthly_minor")
+  permissions     Json
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@index([status])
   @@index([tier])
@@ -402,31 +407,31 @@ model Partner {
 }
 
 model Programme {
-  id          String   @id
-  name        String
-  tier        String   @default("Free")
-  status      String   @default("Active")
-  description String   @default("")
-  monthlyFeeMinor Int @default(0) @map("monthly_fee_minor")
-  benefits    String[] @default([])
-  groupCount  Int      @default(0) @map("group_count")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id              String   @id
+  name            String
+  tier            String   @default("Free")
+  status          String   @default("Active")
+  description     String   @default("")
+  monthlyFeeMinor Int      @default(0) @map("monthly_fee_minor")
+  benefits        String[] @default([])
+  groupCount      Int      @default(0) @map("group_count")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("programmes")
 }
 
 model Campaign {
-  id        String    @id
-  name      String
-  platform  String    @default("FundOrDonate")
-  status    String    @default("Draft")
-  groupIds  String[]  @default([]) @map("group_ids")
-  budgetMinor Int?   @map("budget_minor")
-  startDate DateTime? @map("start_date")
-  endDate   DateTime? @map("end_date")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id          String    @id
+  name        String
+  platform    String    @default("FundOrDonate")
+  status      String    @default("Draft")
+  groupIds    String[]  @default([]) @map("group_ids")
+  budgetMinor Int?      @map("budget_minor")
+  startDate   DateTime? @map("start_date")
+  endDate     DateTime? @map("end_date")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@index([createdAt])
   @@map("campaigns")
@@ -448,19 +453,19 @@ model Relationship {
 }
 
 model Plan {
-  id                 String   @id
+  id                  String   @id
   /// The plan's name. Every plan publishes Standard, Pro and Pro+ variants.
-  name               String
-  variant            String
-  priceMinor         Int      @default(0) @map("price_minor")
-  status             String   @default("Active")
-  groupQuota         Int      @default(0) @map("group_quota")
-  circleQuota        Int      @default(0) @map("circle_quota")
-  revenueSharePercent Int     @default(0) @map("revenue_share_percent")
-  features           String[] @default([])
-  subscriberCount    Int      @default(0) @map("subscriber_count")
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  name                String
+  variant             String
+  priceMinor          Int      @default(0) @map("price_minor")
+  status              String   @default("Active")
+  groupQuota          Int      @default(0) @map("group_quota")
+  circleQuota         Int      @default(0) @map("circle_quota")
+  revenueSharePercent Int      @default(0) @map("revenue_share_percent")
+  features            String[] @default([])
+  subscriberCount     Int      @default(0) @map("subscriber_count")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   @@unique([name, variant])
   @@index([status])
@@ -569,22 +574,22 @@ model GroupActivity {
 }
 
 model GroupMember {
-  id           String   @id @default(uuid()) @db.Uuid
-  groupId      String   @map("group_id") @db.Uuid
-  memberId     String   @map("member_id")
-  fullName     String   @map("full_name")
-  businessName String?  @map("business_name")
-  category     String?
-  location     String?
-  geography    String?
-  status       String   @default("active")
-  role         String   @default("peripheral")
-  tier         String   @default("Free")
-  contributionStatus String @default("pending") @map("contribution_status")
+  id                 String    @id @default(uuid()) @db.Uuid
+  groupId            String    @map("group_id") @db.Uuid
+  memberId           String    @map("member_id")
+  fullName           String    @map("full_name")
+  businessName       String?   @map("business_name")
+  category           String?
+  location           String?
+  geography          String?
+  status             String    @default("active")
+  role               String    @default("peripheral")
+  tier               String    @default("Free")
+  contributionStatus String    @default("pending") @map("contribution_status")
   contributionPaidAt DateTime? @map("contribution_paid_at")
-  joinedAt     DateTime @default(now()) @map("joined_at")
-  lastActiveAt DateTime @default(now()) @map("last_active_at")
-  photoUrl     String?  @map("photo_url")
+  joinedAt           DateTime  @default(now()) @map("joined_at")
+  lastActiveAt       DateTime  @default(now()) @map("last_active_at")
+  photoUrl           String?   @map("photo_url")
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
@@ -622,10 +627,10 @@ model LocationCity {
 }
 
 model LocationArea {
-  id        String       @id
-  cityId    String       @map("city_id")
+  id        String   @id
+  cityId    String   @map("city_id")
   name      String
-  createdAt DateTime     @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   city LocationCity @relation(fields: [cityId], references: [id], onDelete: Cascade)
 
@@ -683,6 +688,7 @@ model McomMembershipEvent {
 enum PaymentPurpose {
   PLAN_ACCESS
   GROUP_CONTRIBUTION
+  ACCESS_PASS
 }
 
 enum PaymentStatus {
@@ -706,45 +712,46 @@ enum PaymentMethod {
 /// create requests replay-safe with Central Hub, while `mcomChargeId` and
 /// `reference` are both used to match asynchronous webhooks.
 model Payment {
-  id             String        @id @default(uuid()) @db.Uuid
-  purpose        PaymentPurpose
-  status         PaymentStatus @default(PENDING)
-  method         PaymentMethod
-  amountMinor    BigInt
-  feeMinor       BigInt?
-  netMinor       BigInt?
-  refundedMinor  BigInt        @default(0)
-  currency       String        @default("GBP")
+  id            String         @id @default(uuid()) @db.Uuid
+  purpose       PaymentPurpose
+  status        PaymentStatus  @default(PENDING)
+  method        PaymentMethod
+  amountMinor   BigInt
+  feeMinor      BigInt?
+  netMinor      BigInt?
+  refundedMinor BigInt         @default(0)
+  currency      String         @default("GBP")
 
-  reference      String        @unique
-  idempotencyKey String        @unique
-  dedupeKey      String?       @unique
-  mcomChargeId   String?       @unique
+  reference      String  @unique
+  idempotencyKey String  @unique
+  dedupeKey      String? @unique
+  mcomChargeId   String? @unique
   provider       String?
   providerRef    String?
 
-  businessId     String?
-  userId         String?       @db.Uuid
-  groupId        String?       @db.Uuid
-  memberId       String?
-  planId         String?
-  periodKey      String?
+  businessId String?
+  userId     String? @db.Uuid
+  groupId    String? @db.Uuid
+  memberId   String?
+  planId     String?
+  periodKey  String?
 
-  planSnapshot   Json?
-  groupSnapshot  Json?
-  metadata       Json?
+  planSnapshot  Json?
+  groupSnapshot Json?
+  metadata      Json?
 
   failureCode    String?
   failureMessage String?
   paidAt         DateTime?
   deletedAt      DateTime?
 
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  business Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
-  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  group    Group?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  business        Business?  @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  user            User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  group           Group?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  accessPassGrant PassGrant?
 
   @@index([status])
   @@index([purpose, status])
@@ -753,4 +760,150 @@ model Payment {
   @@index([groupId, memberId, periodKey])
   @@index([createdAt])
   @@map("payments")
+}
+
+// ---------------------------------------------------------------------------
+// Access passes
+// ---------------------------------------------------------------------------
+
+enum PassCodeStatus {
+  ACTIVE
+  EXHAUSTED
+  REVOKED
+  EXPIRED
+}
+
+enum PassGrantSource {
+  PURCHASE
+  CODE
+  ADMIN
+  CENTRAL
+}
+
+enum PassGrantStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+/// The access-pass catalogue product. Deliberately separate from `Plan`:
+/// one price, one duration, one capability bundle, no tiers/variants.
+model PassPlan {
+  id                    String   @id @default(uuid()) @db.Uuid
+  name                  String
+  slug                  String   @unique
+  description           String   @default("")
+  priceMinor            Int      @default(0) @map("price_minor")
+  currency              String   @default("GBP")
+  durationDays          Int      @map("duration_days")
+  features              String[] @default([])
+  /// { quotas, featureFlags, disabledNavIds }
+  configuration         Json
+  isActive              Boolean  @default(true) @map("is_active")
+  purchaseEnabled       Boolean  @default(true) @map("purchase_enabled")
+  codeRedemptionEnabled Boolean  @default(true) @map("code_redemption_enabled")
+  /// Hidden snapshot plans created from an unknown Central bundle.
+  hidden                Boolean  @default(false)
+  createdByAdminId      String?  @map("created_by_admin_id")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  codes  PassCode[]
+  grants PassGrant[]
+
+  @@index([isActive, hidden])
+  @@map("pass_plans")
+}
+
+/// Redemption inventory. A code unlocks one PassPlan.
+model PassCode {
+  id                     String         @id @default(uuid()) @db.Uuid
+  code                   String         @unique
+  planId                 String         @map("plan_id") @db.Uuid
+  assignedEmail          String?        @map("assigned_email")
+  assignedBusinessId     String?        @map("assigned_business_id")
+  restrictToAssignedUser Boolean        @default(false) @map("restrict_to_assigned_user")
+  status                 PassCodeStatus @default(ACTIVE)
+  maxUses                Int            @default(1) @map("max_uses")
+  timesUsed              Int            @default(0) @map("times_used")
+  expiresAt              DateTime?      @map("expires_at")
+  note                   String?
+  createdByAdminId       String?        @map("created_by_admin_id")
+  lastUsedAt             DateTime?      @map("last_used_at")
+  emailSentAt            DateTime?      @map("email_sent_at")
+  createdAt              DateTime       @default(now()) @map("created_at")
+  updatedAt              DateTime       @updatedAt @map("updated_at")
+
+  plan   PassPlan    @relation(fields: [planId], references: [id])
+  grants PassGrant[]
+
+  @@index([planId, status])
+  @@index([assignedBusinessId])
+  @@index([assignedEmail])
+  @@map("pass_codes")
+}
+
+/// Append-only entitlement ledger. A pass is effective while ACTIVE,
+/// startsAt <= now and expiresAt > now; the effective pass is the one with
+/// the latest expiresAt.
+model PassGrant {
+  id         String          @id @default(uuid()) @db.Uuid
+  businessId String          @map("business_id")
+  planId     String          @map("plan_id") @db.Uuid
+  codeId     String?         @map("code_id") @db.Uuid
+  source     PassGrantSource
+  status     PassGrantStatus @default(ACTIVE)
+  startsAt   DateTime        @map("starts_at")
+  expiresAt  DateTime        @map("expires_at")
+
+  // Snapshot: later catalogue edits must not change a held pass.
+  planName      String   @map("plan_name")
+  durationDays  Int      @map("duration_days")
+  features      String[] @default([])
+  configuration Json
+  priceMinor    Int      @default(0) @map("price_minor")
+  currency      String   @default("GBP")
+
+  // Payment / upstream origin.
+  paymentId       String? @unique @map("payment_id") @db.Uuid
+  transactionId   String? @map("transaction_id")
+  paymentProvider String? @map("payment_provider")
+
+  // Audit.
+  grantedByAdminId String?   @map("granted_by_admin_id")
+  revokedAt        DateTime? @map("revoked_at")
+  revokedReason    String?   @map("revoked_reason")
+  revokedByAdminId String?   @map("revoked_by_admin_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan     PassPlan  @relation(fields: [planId], references: [id])
+  code     PassCode? @relation(fields: [codeId], references: [id])
+  payment  Payment?  @relation(fields: [paymentId], references: [id])
+
+  @@index([businessId, status, expiresAt])
+  @@index([planId, status])
+  @@index([transactionId])
+  @@map("pass_grants")
+}
+
+/// Durable outbox for code delivery and revocation notices.
+model PassEmail {
+  id            String    @id @default(uuid()) @db.Uuid
+  kind          String // "code" | "revocation" | "grant"
+  toEmail       String    @map("to_email")
+  subject       String
+  payload       Json
+  status        String    @default("pending") // pending|processing|sent|failed
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(5) @map("max_attempts")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  lastError     String?   @map("last_error")
+  sentAt        DateTime? @map("sent_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, nextAttemptAt])
+  @@map("pass_emails")
 }
