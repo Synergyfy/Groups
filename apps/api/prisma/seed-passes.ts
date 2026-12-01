@@ -110,6 +110,7 @@ try {
       where: { slug: pass.slug },
       create: {
         ...pass,
+        externalId: pass.slug,
         configuration: pass.configuration,
         isActive: true,
         purchaseEnabled: true,

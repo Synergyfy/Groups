@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import type { SessionUser } from "../auth/auth.types.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { BusinessContextService } from "../business/business-context.service.js";
@@ -86,6 +87,7 @@ export class AccessPassesService {
     private readonly prisma: PrismaService,
     private readonly context: BusinessContextService,
     private readonly payments: PaymentsService,
+    private readonly config: ConfigService,
   ) {}
 
   schema() {
@@ -120,6 +122,9 @@ export class AccessPassesService {
         : null;
 
     return {
+      centralStoreUrl:
+        this.config.get<string>("MCOM_ACCESS_PASS_STORE_URL", "").trim() ||
+        null,
       plans: plans
         .filter((plan) => plan.purchaseEnabled)
         .map((plan) => ({
@@ -177,6 +182,15 @@ export class AccessPassesService {
       grants: grants.map(mapPassGrant),
       codes: codes.map(mapPassCode),
     };
+  }
+
+  /**
+   * Force a Central Hub re-introspection. Used after a user buys a bundle in
+   * Central and returns, so access does not wait for the 5-minute cache.
+   */
+  async refresh(user: SessionUser) {
+    await this.context.resolve(user, { forceCentral: true });
+    return this.me(user);
   }
 
   /** Live quota usage for the dashboard. */

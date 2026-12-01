@@ -46,6 +46,12 @@ export class AccessPassesController {
     return this.passes.usage(user);
   }
 
+  @Post("refresh")
+  @HttpCode(200)
+  refresh(@CurrentUser() user: SessionUser) {
+    return this.passes.refresh(user);
+  }
+
   @Post("purchase/initiate")
   initiate(
     @Body() dto: PurchasePassDto,

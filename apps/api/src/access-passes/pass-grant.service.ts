@@ -123,6 +123,92 @@ export async function grantPassTx(
   });
 }
 
+export interface UpsertCentralPassInput {
+  businessId: string;
+  plan: Pick<
+    PassPlan,
+    | "id"
+    | "name"
+    | "durationDays"
+    | "features"
+    | "priceMinor"
+    | "currency"
+  >;
+  /** Stable namespace for this upstream pass: `CENTRAL-DIRECT:<externalId>`. */
+  transactionId: string;
+  /** Exact upstream expiry. Central is authoritative for its own window. */
+  expiresAt: Date;
+  configuration: Prisma.InputJsonValue;
+  features: string[];
+  now?: Date;
+}
+
+/**
+ * Create or refresh a grant provisioned by a Central Hub access pass.
+ *
+ * Unlike `grantPassTx`, this never stacks: Central has already decided the
+ * window (purchase date + published duration), and renewals extend the same row
+ * through the stable `transactionId`. A local purchase of the same product keeps
+ * its own grant and the resolver picks whichever expires later.
+ */
+export async function upsertCentralPassGrantTx(
+  tx: Prisma.TransactionClient,
+  input: UpsertCentralPassInput,
+): Promise<PassGrant | null> {
+  const now = input.now ?? new Date();
+  if (input.expiresAt.getTime() <= now.getTime()) return null;
+
+  const existing = await tx.passGrant.findFirst({
+    where: {
+      businessId: input.businessId,
+      planId: input.plan.id,
+      transactionId: input.transactionId,
+    },
+  });
+
+  const data = {
+    source: "CENTRAL" as const,
+    status: "ACTIVE" as const,
+    startsAt: existing?.startsAt ?? now,
+    expiresAt: input.expiresAt,
+    planName: input.plan.name,
+    durationDays: input.plan.durationDays,
+    features: input.features,
+    configuration: input.configuration,
+    priceMinor: input.plan.priceMinor,
+    currency: input.plan.currency,
+    paymentProvider: "central",
+    revokedAt: null,
+    revokedReason: null,
+    revokedByAdminId: null,
+  };
+
+  if (existing) {
+    const unchanged =
+      existing.status === "ACTIVE" &&
+      existing.expiresAt.getTime() === input.expiresAt.getTime() &&
+      existing.planName === data.planName &&
+      existing.revokedAt === null &&
+      JSON.stringify(existing.features) === JSON.stringify(data.features) &&
+      JSON.stringify(existing.configuration) ===
+        JSON.stringify(data.configuration);
+    if (unchanged) return existing;
+    return tx.passGrant.update({
+      where: { id: existing.id },
+      data,
+    });
+  }
+
+  return tx.passGrant.create({
+    data: {
+      businessId: input.businessId,
+      planId: input.plan.id,
+      transactionId: input.transactionId,
+      ...data,
+    },
+  });
+}
+
 export interface IssuePassCodeInput {
   plan: Pick<
     PassPlan,

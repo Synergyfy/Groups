@@ -5,9 +5,11 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { McomProfile } from "../auth/auth.types.js";
+import type { McomEntitlement, McomProfile } from "../auth/auth.types.js";
 import {
   McomProfileLookupError,
+  type CentralEntitlementSnapshot,
+  type CentralPlatformPackage,
   type McomServiceEntry,
 } from "./mcom.types.js";
 
@@ -87,9 +89,19 @@ export class McomService {
    * Server-to-server entitlement introspection. Central Hub remains the source
    * of truth; the API key scopes the response to this registered client.
    */
-  async getEntitlement(
+  async getEntitlement(userId: string): Promise<McomEntitlement | null> {
+    const snapshot = await this.getEntitlementSnapshot(userId);
+    return snapshot?.entitlement ?? null;
+  }
+
+  /**
+   * Central Hub's introspection response. Besides the entitlement it carries
+   * every `PlatformPackage` the business holds, which lets the access-pass
+   * provisioner use the stable package id, exact status and exact expiry.
+   */
+  async getEntitlementSnapshot(
     userId: string,
-  ): Promise<Record<string, unknown> | null> {
+  ): Promise<CentralEntitlementSnapshot | null> {
     const apiKey = this.config.get<string>("MCOM_API_KEY", "").trim();
     if (!apiKey) {
       if (!this.warnedMissingApiKey) {
@@ -106,8 +118,14 @@ export class McomService {
       user_id: userId,
     });
     const data = await this.requestJson<{
-      entitlement?: Record<string, unknown> | null;
-      data?: { entitlement?: Record<string, unknown> | null } | null;
+      entitlement?: McomEntitlement | null;
+      packages?: unknown;
+      appPlan?: Record<string, unknown> | null;
+      data?: {
+        entitlement?: McomEntitlement | null;
+        packages?: unknown;
+        appPlan?: Record<string, unknown> | null;
+      } | null;
     }>(`/api/v1/auth/sso/entitlement?${params.toString()}`, {
       headers: {
         "X-API-Key": apiKey,
@@ -115,7 +133,12 @@ export class McomService {
       },
     });
 
-    return data.entitlement ?? data.data?.entitlement ?? null;
+    const payload = data.data ?? data;
+    return {
+      entitlement: payload.entitlement ?? null,
+      appPlan: payload.appPlan ?? null,
+      packages: toCentralPackages(payload.packages),
+    };
   }
 
   async getServices(): Promise<McomServiceEntry[]> {
@@ -366,4 +389,43 @@ export class McomService {
       return this.allowedCallersCache?.callers ?? [];
     }
   }
+}
+
+function toCentralPackages(value: unknown): CentralPlatformPackage[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (entry): entry is Record<string, unknown> =>
+        Boolean(entry) && typeof entry === "object" && !Array.isArray(entry),
+    )
+    .map((entry) => ({
+      id: String(entry.id ?? ""),
+      platform: String(entry.platform ?? ""),
+      packageName: String(
+        entry.packageName ?? entry.planName ?? entry.package ?? "",
+      ),
+      externalPlanId:
+        entry.externalPlanId != null ? String(entry.externalPlanId) : null,
+      planName: entry.planName != null ? String(entry.planName) : null,
+      planType: entry.planType != null ? String(entry.planType) : null,
+      status: String(entry.status ?? ""),
+      limits:
+        entry.limits && typeof entry.limits === "object"
+          ? (entry.limits as Record<string, unknown>)
+          : null,
+      expiresAt: entry.expiresAt != null ? String(entry.expiresAt) : null,
+      billingCycle:
+        entry.billingCycle != null ? String(entry.billingCycle) : null,
+      amount:
+        typeof entry.amount === "number"
+          ? entry.amount
+          : entry.amount != null && Number.isFinite(Number(entry.amount))
+            ? Number(entry.amount)
+            : null,
+      source:
+        entry.source === "membership"
+          ? ("membership" as const)
+          : ("direct" as const),
+    }))
+    .filter((entry) => entry.platform.length > 0);
 }
