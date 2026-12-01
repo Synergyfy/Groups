@@ -45,6 +45,18 @@ export class CreatePassPlanDto {
   })
   slug!: string;
 
+  /**
+   * Stable id published to Central Hub. Defaults to the slug. Once a pass has
+   * been bundled upstream this value must not change.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(140)
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+    message: "Central Hub ID must use lowercase letters, numbers and dashes.",
+  })
+  externalId?: string;
+
   @IsOptional() @IsString() @MaxLength(600) description?: string;
 
   @IsInt() @Min(0) @Max(10_000_000) priceMinor!: number;

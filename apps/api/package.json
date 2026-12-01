@@ -5,9 +5,9 @@
   "description": "247 GBS Groups API",
   "type": "module",
   "scripts": {
-    "build": "nest build",
-    "dev": "nest start --watch",
-    "start": "nest start",
+    "build": "node init && nest build",
+    "dev": "node init && nest start --watch",
+    "start": "node init && nest start",
     "start:prod": "node init && node dist/main.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -23,6 +23,8 @@
     "db:sync-activation": "tsx prisma/sync-activation.ts",
     "db:studio": "prisma studio",
     "smoke:contacts": "tsx scripts/contact-onboarding-smoke.ts",
+    "test:central-pass": "tsx scripts/central-pass-unit.ts",
+    "test:central-pass:smoke": "tsx scripts/central-pass-smoke.ts",
     "db:seed:passes": "tsx prisma/seed-passes.ts"
   },
   "dependencies": {

@@ -790,6 +790,9 @@ enum PassGrantStatus {
 /// one price, one duration, one capability bundle, no tiers/variants.
 model PassPlan {
   id                    String   @id @default(uuid()) @db.Uuid
+  /// Stable id published to Central Hub as the access-pass catalogue `id`.
+  /// Immutable once set; treat it as opaque upstream.
+  externalId            String   @unique @map("external_id")
   name                  String
   slug                  String   @unique
   description           String   @default("")

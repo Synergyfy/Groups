@@ -203,6 +203,26 @@ export class AccessEntitlementService {
       }
     }
 
+    // An access-pass projection without a live grant is not a plan. This is
+    // the revocation/expiry path: deny instead of falling through to the
+    // `kind: "plan"` branch with empty pass quotas.
+    if (plan.accessSource === "access_pass") {
+      return {
+        kind: "none",
+        source: "none",
+        planName: null,
+        variant: "Standard",
+        planId: null,
+        expiresAt: plan.accessExpiresAt,
+        startsAt: null,
+        daysRemaining: 0,
+        quotas: {},
+        featureFlags: {},
+        disabledNavIds: [],
+        features: [],
+      };
+    }
+
     if (isPlanActive(plan, now.getTime())) {
       const source =
         plan.accessSource === "membership" || plan.accessSource === "trial"

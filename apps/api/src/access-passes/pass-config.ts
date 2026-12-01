@@ -194,3 +194,43 @@ export function parsePassConfiguration(
 export function passConfigView(config: unknown): PassConfiguration {
   return parsePassConfiguration(config, { strict: false });
 }
+
+/**
+ * Overlay the limits published by Central Hub onto a local pass configuration.
+ *
+ * Central's bundle editor stores a flat `{ maxGroups: 5, canCreateGroups: true }`
+ * in `AccessPlanAppBundle.limits` / `PlatformPackage.limits`, but an upstream
+ * may also send the already-nested `{ quotas, featureFlags }` shape. Numeric
+ * keys override quotas, booleans override feature flags, and the local
+ * navigation policy is always preserved because Central does not send it.
+ */
+export function mergePassConfiguration(
+  base: unknown,
+  overrides: unknown,
+): PassConfiguration {
+  const config = passConfigView(base);
+  const source = jsonObject(overrides);
+  if (Object.keys(source).length === 0) return config;
+
+  const quotaSource = {
+    ...source,
+    ...jsonObject(source.quotas),
+  };
+  const flagSource = {
+    ...source,
+    ...jsonObject(source.featureFlags),
+  };
+
+  const quotas = { ...config.quotas };
+  for (const [key, raw] of Object.entries(quotaSource)) {
+    if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+    quotas[key] = Math.max(-1, Math.trunc(raw));
+  }
+
+  const featureFlags = { ...config.featureFlags };
+  for (const [key, raw] of Object.entries(flagSource)) {
+    if (typeof raw === "boolean") featureFlags[key] = raw;
+  }
+
+  return { quotas, featureFlags, disabledNavIds: config.disabledNavIds };
+}

@@ -21,6 +21,8 @@ export interface PassStartOptionView {
 
 export interface AccessPassPlanView {
   id: string;
+  /** Immutable id Central Hub stores as `externalPlanId`. */
+  externalId: string;
   name: string;
   slug: string;
   description: string;
@@ -82,6 +84,8 @@ export interface PassCodeView {
 }
 
 export interface AccessPassCatalogue {
+  /** Central Hub access-pass store, when configured. */
+  centralStoreUrl: string | null;
   plans: AccessPassPlanView[];
   accessPassPlans: AccessPassPlanView[];
   activePlan: {
@@ -136,6 +140,9 @@ export const accessPassesApi = {
   schema: () => apiRequest<unknown>("/access-passes/schema"),
   me: () => apiRequest<AccessPassMe>("/access-passes/me"),
   usage: () => apiRequest<unknown>("/access-passes/usage"),
+  /** Force Central Hub re-introspection after buying a bundle. */
+  refresh: () =>
+    apiRequest<AccessPassMe>("/access-passes/refresh", { method: "POST" }),
   initiatePurchase: (body: {
     passPlanId: string;
     method: "STRIPE" | "PAYPAL" | "WALLET";
