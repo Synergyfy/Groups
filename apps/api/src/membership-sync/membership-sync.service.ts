@@ -21,16 +21,24 @@ import type {
   BusinessPlan,
   User,
 } from "../generated/prisma/client.js";
+import {
+  grantPassTx,
+  revokePassGrantTx,
+} from "../access-passes/pass-grant.service.js";
+import { parsePassConfiguration } from "../access-passes/pass-config.js";
 import { McomProfileLookupError } from "../mcom/mcom.types.js";
 import { verifyMcomWebhookSignature } from "../mcom/webhook-signature.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { ProfileSyncService } from "../profile-sync/profile-sync.service.js";
 import type {
+  MembershipPackageDto,
   MembershipUpdatedEventDataDto,
   MembershipUpdatedWebhookDto,
 } from "./dto/membership-updated.dto.js";
 
 const PROCESSING_STALE_MS = 5 * 60 * 1000;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ERROR_LENGTH = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -181,6 +189,12 @@ export class MembershipSyncService {
       };
     }
 
+    // A package can bundle an access pass instead of a plan subscription.
+    const pass = passDetails(pkg);
+    if (pass) {
+      return this.applyAccessPassMembership(user, business, data, pass, isActive);
+    }
+
     const existing = await this.prisma.businessPlan.findUnique({
       where: { businessId: business.id },
     });
@@ -296,6 +310,149 @@ export class MembershipSyncService {
       expiresAt: plan?.accessExpiresAt?.toISOString() ?? null,
       revoked,
     };
+  }
+
+  /**
+   * Central bundled an access pass. Create (or revoke) only the grants this
+   * upstream package owns, namespaced by its stable package/plan id.
+   */
+  private async applyAccessPassMembership(
+    user: User,
+    business: Business,
+    data: MembershipUpdatedEventDataDto,
+    pass: CentralPassDetails,
+    isActive: boolean,
+  ): Promise<ApplyResult> {
+    const now = new Date();
+    let plan = await this.resolvePassPlan(pass.externalId, pass.name);
+
+    if (!plan && isActive) {
+      // Honour paid upstream access even when this catalogue does not know the
+      // product. The snapshot is hidden and cannot be bought locally.
+      plan = await this.prisma.passPlan.create({
+        data: {
+          name: pass.name,
+          slug: `${slugify(pass.name)}-${randomUUID().slice(0, 8)}`,
+          description: `Provisioned by Central Hub (${pass.externalId ?? "bundled pass"}).`,
+          priceMinor: 0,
+          currency: "GBP",
+          durationDays: pass.durationDays,
+          features: pass.features,
+          configuration: pass.configuration as unknown as Prisma.InputJsonValue,
+          isActive: false,
+          purchaseEnabled: false,
+          codeRedemptionEnabled: false,
+          hidden: true,
+        },
+      });
+    }
+
+    let revoked = false;
+    if (isActive && plan) {
+      const expiresAt =
+        toDate(data.membership?.expiresAt ?? data.package?.expiresAt) ??
+        new Date(now.getTime() + pass.durationDays * DAY_MS);
+      await this.prisma.$transaction((tx) =>
+        grantPassTx(tx, {
+          businessId: business.id,
+          plan,
+          source: "CENTRAL",
+          startsAt: now,
+          expiresAt,
+          transactionId: pass.transactionId,
+        }),
+      );
+    } else {
+      const grants = await this.prisma.passGrant.findMany({
+        where: {
+          businessId: business.id,
+          source: "CENTRAL",
+          status: "ACTIVE",
+          transactionId: pass.transactionId,
+        },
+        select: { id: true },
+      });
+      if (grants.length > 0) {
+        await this.prisma.$transaction(async (tx) => {
+          for (const grant of grants) {
+            await revokePassGrantTx(tx, {
+              grantId: grant.id,
+              reason: "Central Hub membership ended or was cancelled.",
+              revokedByAdminId: "central",
+              email: business.email,
+            });
+          }
+          await tx.businessPlan.updateMany({
+            where: {
+              businessId: business.id,
+              activePassGrantId: { in: grants.map((grant) => grant.id) },
+            },
+            data: {
+              activePassGrantId: null,
+              passAccess: Prisma.JsonNull,
+            },
+          });
+        });
+        revoked = true;
+      }
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        businessId: business.id !== user.businessId ? business.id : undefined,
+        membershipLevel:
+          data.membership?.level?.trim() || user.membershipLevel,
+        membershipTier: data.membership?.tier?.trim() || user.membershipTier,
+        membershipStatus:
+          (data.membership?.status ?? data.package?.status ?? "").trim() ||
+          user.membershipStatus,
+        membershipPlanName:
+          data.membership?.planName?.trim() || user.membershipPlanName,
+        membershipExpiresAt:
+          toDate(data.membership?.expiresAt) ?? user.membershipExpiresAt,
+        entitlementCheckedAt: null,
+      },
+    });
+
+    return {
+      userId: data.userId,
+      localUserId: user.id,
+      businessId: business.id,
+      planId: plan?.id ?? pass.externalId,
+      planName: plan?.name ?? pass.name,
+      status: isActive ? "Active" : "Expired",
+      expiresAt: isActive
+        ? (
+            toDate(data.membership?.expiresAt ?? data.package?.expiresAt) ??
+            new Date(now.getTime() + pass.durationDays * DAY_MS)
+          ).toISOString()
+        : null,
+      revoked,
+    };
+  }
+
+  private async resolvePassPlan(externalId: string | null, name: string) {
+    if (externalId) {
+      // Only a real UUID can be queried against the uuid id column; the
+      // upstream id may be a slug or a namespaced string.
+      if (UUID_PATTERN.test(externalId)) {
+        const byId = await this.prisma.passPlan.findUnique({
+          where: { id: externalId },
+        });
+        if (byId) return byId;
+      }
+      const bySlug = await this.prisma.passPlan.findUnique({
+        where: { slug: externalId },
+      });
+      if (bySlug) return bySlug;
+    }
+    if (name.trim()) {
+      return this.prisma.passPlan.findFirst({
+        where: { name: { equals: name.trim(), mode: "insensitive" } },
+      });
+    }
+    return null;
   }
 
   private async activatePlan(input: {
@@ -646,6 +803,83 @@ export class MembershipSyncService {
       },
     });
   }
+}
+
+interface CentralPassDetails {
+  externalId: string | null;
+  name: string;
+  durationDays: number;
+  transactionId: string;
+  configuration: ReturnType<typeof parsePassConfiguration>;
+  features: string[];
+}
+
+/** Detect a pass-shaped Central package without breaking plan packages. */
+function passDetails(
+  pkg: MembershipPackageDto | undefined,
+): CentralPassDetails | null {
+  if (!pkg) return null;
+  const raw = jsonObject(pkg.accessPass);
+  const productType = `${pkg.productType ?? ""} ${String(raw.productType ?? "")}`
+    .trim()
+    .toLowerCase();
+  const isPass =
+    productType.includes("pass") ||
+    Boolean(pkg.accessPassId) ||
+    Boolean(raw.id) ||
+    Object.keys(raw).length > 0;
+  if (!isPass) return null;
+
+  const externalId =
+    firstNonEmpty(pkg.accessPassId, raw.id, pkg.externalPlanId, raw.slug) ??
+    null;
+  const name =
+    firstNonEmpty(
+      pkg.accessPassName,
+      raw.name,
+      pkg.packageName,
+      pkg.externalPlanId,
+      "Central Hub Access Pass",
+    ) ?? "Central Hub Access Pass";
+  const durationDays =
+    Number(pkg.durationDays ?? raw.durationDays ?? raw.duration ?? 30) || 30;
+  const configuration = parsePassConfiguration(
+    pkg.configuration ??
+      raw.configuration ?? {
+        quotas: pkg.limits ?? raw.quotas ?? {},
+        featureFlags: raw.featureFlags ?? {},
+        disabledNavIds: raw.disabledNavIds ?? [],
+      },
+    { strict: false },
+  );
+  const features = (
+    pkg.features ??
+    (Array.isArray(raw.features) ? raw.features : [])
+  ).map(String);
+
+  return {
+    externalId,
+    name,
+    durationDays,
+    transactionId: `CENTRAL-${firstNonEmpty(
+      pkg.packageId,
+      raw.packageId,
+      externalId,
+      name,
+    )}`,
+    configuration,
+    features,
+  };
+}
+
+function slugify(value: string): string {
+  return (
+    value
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "central-pass"
+  );
 }
 
 function firstNonEmpty(...values: unknown[]): string | null {
