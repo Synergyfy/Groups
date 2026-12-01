@@ -2,6 +2,13 @@
 
 **Implementation plan — 2026-12-01**
 
+> **Status (2026-12-01): implemented on the Groups side.** The catalogue
+> endpoint, immutable `PassPlan.externalId`, entitlement snapshot, direct-pass
+> provisioner, first-request fix, pass identity fix, refresh endpoint, Central
+> store deep link, admin external-id column and unit checks are in place.
+> Central Hub code was intentionally not modified; the remaining hardening
+> items in §7.5 are Central-side work.
+
 Companion to `ACCESS_PASSES_IMPLEMENTATION_PLAN.md`. That document covers the
 local access-pass product (catalogue, codes, local purchase, ledger, expiry).
 **This document covers the missing half: a pass sold by Central Hub as part of a

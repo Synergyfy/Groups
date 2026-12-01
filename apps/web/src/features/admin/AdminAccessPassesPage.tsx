@@ -101,6 +101,7 @@ const NAV_FIELDS = [
 interface PlanDraft {
   name: string;
   slug: string;
+  externalId: string;
   description: string;
   price: string;
   currency: string;
@@ -117,6 +118,7 @@ interface PlanDraft {
 const EMPTY_DRAFT: PlanDraft = {
   name: "",
   slug: "",
+  externalId: "",
   description: "",
   price: "0",
   currency: "GBP",
@@ -134,6 +136,7 @@ function draftFromPlan(plan: AdminPassPlan): PlanDraft {
   return {
     name: plan.name,
     slug: plan.slug,
+    externalId: plan.externalId,
     description: plan.description,
     price: String(plan.price),
     currency: plan.currency,
@@ -299,6 +302,10 @@ export default function AdminAccessPassesPage() {
       const body = {
         name: draft.name.trim(),
         slug: slugify(draft.slug),
+        // Immutable upstream id: set once on create, never sent on update.
+        ...(editingPlan
+          ? {}
+          : { externalId: slugify(draft.externalId || draft.slug) }),
         description: draft.description.trim(),
         priceMinor: Math.max(0, Math.round(Number(draft.price || 0) * 100)),
         currency: "GBP",
@@ -555,6 +562,24 @@ export default function AdminAccessPassesPage() {
                           {plan.durationDays} days ·{" "}
                           {plan.priceMinor === 0 ? "Free" : `£${plan.price.toFixed(2)}`} ·{" "}
                           {plan.slug}
+                        </p>
+                        <p className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
+                          <span>Central Hub ID:</span>
+                          <code className="rounded bg-ink-950/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                            {plan.externalId}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => void copy(plan.externalId)}
+                            className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-slate-400 transition-colors hover:text-white"
+                            aria-label="Copy Central Hub ID"
+                          >
+                            {copied === plan.externalId ? (
+                              <Check className="size-3" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                          </button>
                         </p>
                       </div>
                       <div className="flex gap-1">
@@ -939,6 +964,27 @@ export default function AdminAccessPassesPage() {
                 />
               </Field>
             </div>
+            <Field
+              label="Central Hub ID"
+              help={
+                editingPlan
+                  ? "Immutable. This is the id Central Hub stores as externalPlanId. Create a new pass if it must change."
+                  : "Stable id Central Hub stores as externalPlanId. Defaults to the slug and cannot change after creation."
+              }
+            >
+              <input
+                value={draft.externalId}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    externalId: slugify(event.target.value),
+                  }))
+                }
+                readOnly={Boolean(editingPlan)}
+                placeholder={draft.slug || "market-leader-90-day"}
+                className={`${inputClass} ${editingPlan ? "opacity-60" : ""}`}
+              />
+            </Field>
             <Field label="Description" help="A sentence or two explaining who the pass is for and what it unlocks.">
               <textarea
                 value={draft.description}

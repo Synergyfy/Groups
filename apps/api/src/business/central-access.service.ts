@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { User } from "../generated/prisma/client.js";
 import { McomService } from "../mcom/mcom.service.js";
+import type { CentralPlatformPackage } from "../mcom/mcom.types.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { McomEntitlement } from "../auth/auth.types.js";
 import { decideAccess, type AccessDecision } from "../auth/entitlement-access.js";
@@ -43,9 +44,13 @@ export class CentralAccessService {
    * then return the access decision. Returns `null` when enforcement is off or
    * the user has no Central Hub entitlement, so local plan rules still apply.
    */
-  async revalidate(user: User): Promise<{
+  async revalidate(
+    user: User,
+    options: { force?: boolean } = {},
+  ): Promise<{
     user: User;
     decision: AccessDecision | null;
+    packages: CentralPlatformPackage[];
   }> {
     const cached = parseEntitlement(user.entitlement);
 
@@ -55,14 +60,15 @@ export class CentralAccessService {
       return {
         user,
         decision: cached ? decideAccess(cached) : null,
+        packages: [],
       };
     }
 
     const checkedAt = user.entitlementCheckedAt?.getTime() ?? 0;
     const age = Date.now() - checkedAt;
 
-    if (cached && age < REVALIDATE_AFTER_MS) {
-      return { user, decision: decideAccess(cached) };
+    if (!options.force && cached && age < REVALIDATE_AFTER_MS) {
+      return { user, decision: decideAccess(cached), packages: [] };
     }
 
     const subject = user.mcomUserId ?? user.businessId ?? null;
@@ -70,23 +76,28 @@ export class CentralAccessService {
       return {
         user,
         decision: cached ? decideAccess(cached) : null,
+        packages: [],
       };
     }
 
     try {
-      const fresh = (await this.mcom.getEntitlement(subject)) as
-        | McomEntitlement
-        | null;
+      const snapshot = await this.mcom.getEntitlementSnapshot(subject);
+      const fresh = snapshot?.entitlement ?? null;
       if (!fresh) {
         return {
           user,
           decision: cached ? decideAccess(cached) : null,
+          packages: snapshot?.packages ?? [],
         };
       }
 
       const decision = decideAccess(fresh);
       const updated = await this.persist(user, fresh, decision);
-      return { user: updated, decision };
+      return {
+        user: updated,
+        decision,
+        packages: snapshot?.packages ?? [],
+      };
     } catch (error) {
       this.logger.warn(
         `Central Hub entitlement revalidation failed for ${user.email}: ${
@@ -97,12 +108,15 @@ export class CentralAccessService {
       const updated = await this.prisma.user.update({
         where: { id: user.id },
         data: {
-          entitlementCheckedAt: new Date(Date.now() - (REVALIDATE_AFTER_MS - RETRY_AFTER_MS)),
+          entitlementCheckedAt: new Date(
+            Date.now() - (REVALIDATE_AFTER_MS - RETRY_AFTER_MS),
+          ),
         },
       });
       return {
         user: updated,
         decision: cached ? decideAccess(cached) : null,
+        packages: [],
       };
     }
   }
