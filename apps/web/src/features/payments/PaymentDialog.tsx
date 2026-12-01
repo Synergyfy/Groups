@@ -13,6 +13,7 @@ import {
   type PaymentResponse,
   type WalletBalanceView,
 } from "./paymentsApi";
+import { accessPassesApi } from "../../business/accessPassesApi";
 
 export type PaymentTarget =
   | {
@@ -21,6 +22,14 @@ export type PaymentTarget =
       planName: string;
       amountPounds: number;
       agreementAccepted: boolean;
+      onPaid: () => void | Promise<void>;
+    }
+  | {
+      kind: "PASS";
+      passPlanId: string;
+      passName: string;
+      amountPounds: number;
+      activation: "NOW" | "AFTER_PLAN" | "CODE";
       onPaid: () => void | Promise<void>;
     }
   | {
@@ -142,10 +151,16 @@ export default function PaymentDialog({
               method,
               agreementAccepted: target.agreementAccepted,
             })
-          : await paymentsApi.createContributionPayment(
-              target.groupId,
-              method,
-            );
+          : target.kind === "PASS"
+            ? await accessPassesApi.initiatePurchase({
+                passPlanId: target.passPlanId,
+                method,
+                activation: target.activation,
+              })
+            : await paymentsApi.createContributionPayment(
+                target.groupId,
+                method,
+              );
 
       setCreated(response);
 
@@ -202,11 +217,19 @@ export default function PaymentDialog({
       <div className="flex flex-col gap-4">
         <div className="rounded-2xl border border-gold-500/25 bg-gold-500/10 px-4 py-3">
           <p className="text-[11px] text-gold-200/80">
-            {target.kind === "PLAN" ? "Plan access" : "Group contribution"}
+            {target.kind === "PLAN"
+              ? "Plan access"
+              : target.kind === "PASS"
+                ? "Access pass"
+                : "Group contribution"}
           </p>
           <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-semibold text-white">
-              {target.kind === "PLAN" ? target.planName : target.groupName}
+              {target.kind === "PLAN"
+                ? target.planName
+                : target.kind === "PASS"
+                  ? target.passName
+                  : target.groupName}
             </p>
             <p className="text-lg font-bold text-white">
               {formatMinor(amountMinor)}

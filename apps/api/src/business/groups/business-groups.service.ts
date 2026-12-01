@@ -29,6 +29,7 @@ import { PrismaService } from "../../prisma/prisma.service.js";
 import { BusinessContextService } from "../business-context.service.js";
 import { contributionPeriodKey } from "../../payments/payments.utils.js";
 import { fromMinorPence, toMinorPence } from "../../common/money.js";
+import { quotaLimit } from "../../access-passes/pass-config.js";
 import {
   accessQuotas,
   activationFor,
@@ -932,8 +933,8 @@ export class BusinessGroupsService {
 
     const planQuota = await this.groupQuota(ctx);
     const quota = partnerPermissions
-      ? Math.min(planQuota, partnerPermissions.maxGroups)
-      : planQuota;
+      ? Math.min(quotaLimit(planQuota), partnerPermissions.maxGroups)
+      : quotaLimit(planQuota);
     if (owned.length >= quota) {
       throw new ForbiddenException({
         code: "GROUP_QUOTA_REACHED",
@@ -2195,6 +2196,9 @@ export class BusinessGroupsService {
   }
 
   private async groupQuota(ctx: BusinessContext): Promise<number> {
+    if (ctx.entitlement?.kind === "pass") {
+      return Number(ctx.entitlement.quotas.maxGroups ?? 0);
+    }
     const plan = ctx.plan.planId
       ? await this.prisma.plan.findUnique({
           where: { id: ctx.plan.planId },

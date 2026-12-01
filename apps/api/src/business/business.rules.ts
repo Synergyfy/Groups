@@ -164,6 +164,9 @@ export function toPlanAccess(
     quotas: centralQuotas(plan).quotas,
     limits: centralQuotas(plan).limits,
     features: centralQuotas(plan).features,
+    featureFlags: centralQuotas(plan).featureFlags,
+    disabledNavIds: centralQuotas(plan).disabledNavIds,
+    pass: passAccessView(plan),
   };
 }
 
@@ -171,17 +174,53 @@ function centralQuotas(plan: BusinessPlan): {
   quotas?: Record<string, unknown>;
   limits?: Record<string, unknown>;
   features?: string[];
+  featureFlags?: Record<string, boolean>;
+  disabledNavIds?: string[];
 } {
   if (plan.accessSource === "local") return {};
   const stored = jsonObject(plan.centralQuotas);
   const quotas = jsonObject(stored.quotas);
   const limits = jsonObject(stored.limits);
+  const featureFlags = jsonObject(stored.featureFlags);
+  const flags: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(featureFlags)) {
+    if (typeof value === "boolean") flags[key] = value;
+  }
   return {
     quotas: Object.keys(quotas).length > 0 ? quotas : undefined,
     limits: Object.keys(limits).length > 0 ? limits : undefined,
     features: Array.isArray(stored.features)
       ? stored.features.map(String)
       : undefined,
+    featureFlags: Object.keys(flags).length > 0 ? flags : undefined,
+    disabledNavIds: Array.isArray(stored.disabledNavIds)
+      ? stored.disabledNavIds.map(String)
+      : undefined,
+  };
+}
+
+function passAccessView(plan: BusinessPlan): PlanAccessView["pass"] {
+  if (plan.accessSource !== "access_pass") return undefined;
+  const stored = jsonObject(plan.passAccess);
+  if (typeof stored.grantId !== "string" || typeof stored.expiresAt !== "string") {
+    return undefined;
+  }
+  const expiresAt = new Date(stored.expiresAt);
+  const daysRemaining = Number.isNaN(expiresAt.getTime())
+    ? 0
+    : Math.max(
+        0,
+        Math.ceil((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)),
+      );
+  return {
+    id: stored.grantId,
+    planId: String(stored.planId ?? ""),
+    planName: String(stored.planName ?? plan.planName),
+    startsAt: typeof stored.startsAt === "string" ? stored.startsAt : undefined,
+    expiresAt: stored.expiresAt,
+    daysRemaining,
+    price: fromMinorPence(Number(stored.priceMinor ?? plan.accessFeeMinor)),
+    currency: String(stored.currency ?? "GBP"),
   };
 }
 
@@ -481,21 +520,26 @@ export function accessQuotas(
       central.maxCircles ?? central.circles ?? central.circleLimit,
     );
     if (centralGroups !== null || centralCircles !== null) {
+      const groupFallback = plan.paid
+        ? 25
+        : config.groupCreationRules.requirePaidAccess
+          ? 3
+          : 25;
       return {
         groups:
-          centralGroups && centralGroups > 0
-            ? centralGroups
-            : plan.paid
-              ? 25
-              : config.groupCreationRules.requirePaidAccess
-                ? 3
-                : 25,
+          centralGroups === null
+            ? groupFallback
+            : centralGroups < 0
+              ? -1
+              : centralGroups,
         circles:
-          centralCircles && centralCircles > 0
-            ? centralCircles
-            : plan.paid
+          centralCircles === null
+            ? plan.paid
               ? 15
-              : 2,
+              : 2
+            : centralCircles < 0
+              ? -1
+              : centralCircles,
       };
     }
   }
@@ -626,6 +670,11 @@ export function canCreateGroups(
   plan: BusinessPlan,
   rules: GroupCreationRules,
 ): boolean {
+  // An access pass carries its own explicit permission.
+  if (plan.accessSource === "access_pass") {
+    const flags = jsonObject(jsonObject(plan.centralQuotas).featureFlags);
+    return flags.canCreateGroups !== false;
+  }
   // Central Hub access has already passed its own gate (membership/pass paid,
   // or a live trial window), so the local agreement/fee does not apply.
   const central = plan.accessSource !== "local";
