@@ -7,6 +7,7 @@ import {
   type AuthRole,
 } from "./authSession";
 import { useSessionVerification } from "./useSessionVerification";
+import { UnavailablePage } from "../dashboard-access/AccessDenied";
 
 interface RoleGuardProps {
   allow: AuthRole | AuthRole[];
@@ -15,8 +16,9 @@ interface RoleGuardProps {
 
 /**
  * Dashboard-level role gate. Unauthenticated visitors are sent to the login
- * page for the dashboard they tried to open; authenticated users who open a
- * dashboard for a different role are sent back to their own dashboard.
+ * page for the dashboard they tried to open. Authenticated users who open a
+ * dashboard for a different role get a generic unavailable state rather than
+ * a redirect loop or protected page content.
  */
 export default function RoleGuard({ allow, children }: RoleGuardProps) {
   const session = readAuthSession();
@@ -41,7 +43,12 @@ export default function RoleGuard({ allow, children }: RoleGuardProps) {
   }
 
   if (!allowed.includes(session.role)) {
-    return <Navigate to={destinationForSession(session)} replace />;
+    const homeHref = destinationForSession(session);
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ink-950 px-4 py-10">
+        <UnavailablePage homeHref={homeHref} kind="role" />
+      </div>
+    );
   }
 
   return <>{children}</>;

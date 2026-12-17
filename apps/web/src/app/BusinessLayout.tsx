@@ -1,148 +1,51 @@
-import {
-  CircleDot,
-  Compass,
-  Contact,
-  Crown,
-  FolderKanban,
-  Globe,
-  ListChecks,
-  Mail,
-  MapPin,
-  MessageSquare,
-  Settings,
-  Users,
-} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import type {
+  DashboardNavPageNode,
+  DashboardNavSectionNode,
+} from "@247gbs/dashboard-access";
 import DashboardShell from "./DashboardShell";
-import type { NavSection } from "./Sidebar";
-import type { BottomNavItem } from "./BottomNav";
 import { useAppState } from "../store/selectors";
+import { useDashboardAccess } from "../dashboard-access/DashboardAccessProvider";
 
 // Business data (profile, plan, groups, invitations, …) is hydrated by
 // <BusinessDataProvider> before this layout renders.
 
-const BUSINESS_NAV: NavSection[] = [
-  {
-    title: "Groups",
-    items: [
-      {
-        to: "/business/groups",
-        label: "Overview",
-        icon: <Users className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/groups/required",
-        label: "Required Groups",
-        icon: <ListChecks className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/groups/explore",
-        label: "Explore Groups",
-        icon: <Compass className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/groups/mine",
-        label: "My Groups",
-        icon: <FolderKanban className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-  {
-    title: "Network",
-    items: [
-      {
-        to: "/business/contacts",
-        label: "Contacts",
-        icon: <Contact className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/network/lists",
-        label: "Network Lists",
-        icon: <Globe className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/circles",
-        label: "Circles",
-        icon: <CircleDot className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/invitations",
-        label: "Invitations",
-        icon: <Mail className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/messages",
-        label: "Messages",
-        icon: <MessageSquare className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-  {
-    title: "Central Solution",
-    items: [
-      {
-        to: "/business/community",
-        label: "National Community",
-        icon: <Users className="size-4" />,
-        end: true,
-      },
-      { to: "/business/location", label: "My Location", icon: <MapPin className="size-4" />, end: true },
-      // {
-      //   to: "/business/campaigns",
-      //   label: "Campaigns",
-      //   icon: <Megaphone className="size-4" />,
-      //   end: true,
-      // },
-      // { to: "/business/rewards", label: "Rewards", icon: <Gift className="size-4" />, end: true },
-      {
-        to: "/business/plan",
-        label: "Plan",
-        icon: <Crown className="size-4" />,
-        end: true,
-      },
-      {
-        to: "/business/settings",
-        label: "Account Settings",
-        icon: <Settings className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-];
-
-const PLAN_ONLY_NAV: NavSection[] = [
-  {
-    title: "Plan",
-    items: [
-      {
-        to: "/business/plan",
-        label: "Choose a plan",
-        icon: <Crown className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-];
-
-const BUSINESS_BOTTOM_NAV: BottomNavItem[] = [
-  { to: "/business/groups", label: "Group", icon: <Users className="size-5" />, end: true },
-  { to: "/business/groups/explore", label: "Explore", icon: <Compass className="size-5" />, end: true },
-  { to: "/business/circles", label: "Circle", icon: <CircleDot className="size-5" />, end: true },
-];
+function planOnlyNavigation(
+  sections: DashboardNavSectionNode[],
+): DashboardNavSectionNode[] {
+  const pages: DashboardNavPageNode[] = [];
+  for (const section of sections) {
+    for (const page of section.pages) {
+      if (
+        page.key === "business.plan" ||
+        page.key === "business.access-passes"
+      ) {
+        pages.push({
+          ...page,
+          children: [],
+          bottomNav: false,
+        });
+      }
+    }
+  }
+  return [
+    {
+      key: "business.plan-only",
+      label: "Plan",
+      description: "Choose a plan or redeem an access pass.",
+      allowed: true,
+      coreLocked: true,
+      disableable: false,
+      pages,
+    },
+  ];
+}
 
 export default function BusinessLayout() {
   const { adminConfig, plan } = useAppState();
   const location = useLocation();
+  const { navigation } = useDashboardAccess();
   const rules = adminConfig.groupCreationRules;
   // Re-check the time-based expiry while the business is sitting on a page so
   // they are moved back to the plan page as soon as access lapses.
@@ -169,20 +72,32 @@ export default function BusinessLayout() {
       (plan.agreementAccepted &&
         (!rules.requirePaidAccess || plan.paid)));
   const planPath = "/business/plan";
+  const accessPassesPath = "/business/access-passes";
   const onPlanPage =
     location.pathname === planPath ||
     location.pathname.startsWith(`${planPath}/`);
+  const onAccessPassesPage =
+    location.pathname === accessPassesPath ||
+    location.pathname.startsWith(`${accessPassesPath}/`);
 
-  // Without a plan, the plan page is the only place a business can go.
-  if (!entered && !onPlanPage) {
+  const nav = entered ? navigation : planOnlyNavigation(navigation);
+
+  // A locked business can still choose a plan or buy/redeem an access pass.
+  if (!entered && !onPlanPage && !onAccessPassesPage) {
     return <Navigate to={planPath} replace />;
   }
 
   return (
     <DashboardShell
-      sectionLabel={entered ? "Business Dashboard" : "Plan"}
-      nav={entered ? BUSINESS_NAV : PLAN_ONLY_NAV}
-      bottomNav={entered ? BUSINESS_BOTTOM_NAV : undefined}
+      sectionLabel={
+        entered
+          ? "Business Dashboard"
+          : onAccessPassesPage
+            ? "Access passes"
+            : "Plan"
+      }
+      catalogNav={{ surface: "business", sections: nav }}
+      showBottomNav={entered}
       wide
     />
   );

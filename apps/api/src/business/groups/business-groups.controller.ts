@@ -10,6 +10,7 @@ import {
   Query,
 } from "@nestjs/common";
 import type { SessionUser } from "../../auth/auth.types.js";
+import { RequireDashboardPage } from "../../dashboard-access/require-dashboard-page.decorator.js";
 import { CurrentUser } from "../../auth/current-user.decorator.js";
 import { BusinessOnly } from "../business-only.decorator.js";
 import { BusinessContextService } from "../business-context.service.js";
@@ -31,16 +32,19 @@ export class BusinessGroupsController {
   ) {}
 
   @Get("dashboard")
+  @RequireDashboardPage("business.groups.overview")
   async dashboard(@CurrentUser() user: SessionUser) {
     return this.groups.getDashboard(await this.context.resolve(user));
   }
 
   @Get("mine")
+  @RequireDashboardPage("business.groups.mine")
   async mine(@CurrentUser() user: SessionUser) {
     return this.groups.getMineSections(await this.context.resolve(user));
   }
 
   @Get("mine/:section")
+  @RequireDashboardPage("business.groups.mine")
   async mineSection(
     @Param("section") section: string,
     @CurrentUser() user: SessionUser,
@@ -52,6 +56,7 @@ export class BusinessGroupsController {
   }
 
   @Get("explore")
+  @RequireDashboardPage("business.groups.explore")
   async explore(
     @Query() query: BusinessGroupQueryDto,
     @CurrentUser() user: SessionUser,
@@ -60,11 +65,13 @@ export class BusinessGroupsController {
   }
 
   @Get("network")
+  @RequireDashboardPage("business.groups.network")
   async network(@CurrentUser() user: SessionUser) {
     return this.groups.getNetwork(await this.context.resolve(user));
   }
 
   @Post()
+  @RequireDashboardPage("business.groups.create")
   async create(
     @Body() dto: CreateBusinessGroupDto,
     @CurrentUser() user: SessionUser,
@@ -73,11 +80,13 @@ export class BusinessGroupsController {
   }
 
   @Get(":id")
+  @RequireDashboardPage("business.groups.detail")
   async findOne(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.groups.getGroup(await this.context.resolve(user), id);
   }
 
   @Patch(":id")
+  @RequireDashboardPage("business.groups.detail.settings")
   async update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateBusinessGroupDto,
@@ -97,11 +106,13 @@ export class BusinessGroupsController {
   }
 
   @Get(":id/members")
+  @RequireDashboardPage("business.groups.detail")
   async members(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.groups.getMembers(await this.context.resolve(user), id);
   }
 
   @Delete(":id/members/:memberId")
+  @RequireDashboardPage("business.groups.detail.members")
   async removeMember(
     @Param("id", ParseUUIDPipe) id: string,
     @Param("memberId") memberId: string,
@@ -115,11 +126,13 @@ export class BusinessGroupsController {
   }
 
   @Get(":id/activity")
+  @RequireDashboardPage("business.groups.detail.activity")
   async activity(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.groups.getActivity(await this.context.resolve(user), id);
   }
 
   @Post(":id/activity")
+  @RequireDashboardPage("business.groups.detail.activity")
   async postActivity(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: CreateGroupActivityDto,
@@ -129,6 +142,7 @@ export class BusinessGroupsController {
   }
 
   @Get(":id/invitations")
+  @RequireDashboardPage("business.groups.detail.invitations")
   async invitations(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.groups.getGroupInvitations(
       await this.context.resolve(user),
@@ -137,6 +151,7 @@ export class BusinessGroupsController {
   }
 
   @Post(":id/invitations")
+  @RequireDashboardPage("business.groups.detail.invitations")
   async invite(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: InviteMembersDto,

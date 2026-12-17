@@ -22,7 +22,11 @@
     "db:seed:plans": "tsx prisma/seed-plans.ts",
     "db:sync-activation": "tsx prisma/sync-activation.ts",
     "db:studio": "prisma studio",
-    "smoke:contacts": "tsx scripts/contact-onboarding-smoke.ts"
+    "smoke:contacts": "tsx scripts/contact-onboarding-smoke.ts",
+    "test:central-pass": "tsx scripts/central-pass-unit.ts",
+    "test:central-pass:smoke": "tsx scripts/central-pass-smoke.ts",
+    "db:seed:passes": "tsx prisma/seed-passes.ts",
+    "test": "pnpm run build && tsx --test scripts/dashboard-access-unit.test.ts scripts/dashboard-access-api.test.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.4.2",
@@ -30,6 +34,7 @@
     "@nestjs/core": "^12.4.2",
     "@nestjs/jwt": "^12.0.4",
     "@nestjs/platform-express": "^12.4.2",
+    "@nestjs/schedule": "^12.0.4",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
@@ -40,7 +45,8 @@
     "jose": "^6.2.15",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "@247gbs/dashboard-access": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

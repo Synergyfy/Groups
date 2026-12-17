@@ -55,6 +55,44 @@ export class ApiError extends Error {
   }
 }
 
+/** Typed navigation-disabled 403s must never log the user out or show auth errors. */
+export interface DashboardPageDisabledDetail {
+  pageKey: string;
+  message: string;
+}
+
+export const DASHBOARD_PAGE_DISABLED_EVENT = "dashboard-access:page-disabled";
+
+function notifyDashboardAccessError(status: number, body: unknown): void {
+  if (status !== 403 || typeof window === "undefined") return;
+  if (!body || typeof body !== "object") return;
+  const record = body as {
+    code?: unknown;
+    message?: unknown;
+    details?: { pageKey?: unknown };
+    pageKey?: unknown;
+  };
+  if (record.code !== "DASHBOARD_PAGE_DISABLED") return;
+  const pageKey =
+    typeof record.details?.pageKey === "string"
+      ? record.details.pageKey
+      : typeof record.pageKey === "string"
+        ? record.pageKey
+        : null;
+  if (!pageKey) return;
+  window.dispatchEvent(
+    new CustomEvent<DashboardPageDisabledDetail>(DASHBOARD_PAGE_DISABLED_EVENT, {
+      detail: {
+        pageKey,
+        message:
+          typeof record.message === "string"
+            ? record.message
+            : "This page is currently unavailable for your account.",
+      },
+    }),
+  );
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     return error.message;
@@ -85,6 +123,7 @@ export async function apiRequest<T>(
   const body: unknown = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
+    notifyDashboardAccessError(response.status, body);
     throw new ApiError(response.status, body);
   }
 

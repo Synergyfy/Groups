@@ -41,7 +41,11 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwt.verifyAsync<SessionTokenPayload>(token);
+      const payload = await this.jwt.verifyAsync<SessionTokenPayload & { typ?: string }>(token);
+      // Preview-scoped tokens can never authenticate against normal APIs.
+      if (payload.typ === "dashboard_access_preview") {
+        throw new Error("Preview tokens are not session tokens");
+      }
       request.user = await this.authService.getSessionUser(payload);
       return true;
     } catch {

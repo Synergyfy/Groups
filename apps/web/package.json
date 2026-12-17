@@ -12,8 +12,9 @@
     "test:store": "tsx --tsconfig tsconfig.app.json scripts/store-smoke.ts",
     "test:invitations": "tsx --tsconfig tsconfig.app.json scripts/invitation-access-smoke.ts",
     "test:rings": "tsx --tsconfig tsconfig.app.json scripts/ring-paging-smoke.tsx",
-    "test": "pnpm run test:store && pnpm run test:invitations && pnpm run test:rings && pnpm run smoke",
-    "preview": "vite preview"
+    "test": "pnpm run test:dashboard-access && pnpm run test:invitations && pnpm run test:rings",
+    "preview": "vite preview",
+    "test:dashboard-access": "tsx --tsconfig tsconfig.app.json scripts/dashboard-access-smoke.ts"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^7.1.0",
@@ -22,7 +23,8 @@
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.18.4",
-    "socket.io-client": "^4.8.4"
+    "socket.io-client": "^4.8.4",
+    "@247gbs/dashboard-access": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -298,3 +298,94 @@ export function contactInvitationEmail(
 
   return { subject, html, text };
 }
+
+export interface AccessPassCodeInput {
+  code: string;
+  planName: string;
+  durationDays: number;
+  redeemUrl: string;
+}
+
+/** Delivers a purchased or admin-issued access-pass code. */
+export function accessPassCodeEmail(
+  input: AccessPassCodeInput,
+): { subject: string; html: string; text: string } {
+  const subject = `Your ${input.planName} access pass code`;
+  const html = emailLayout({
+    preheader: `Your single-use code for ${input.planName} is inside.`,
+    eyebrow: "Access pass",
+    headline: "Your code is ready",
+    intro: [
+      "You asked us to send your access pass as a code. Redeem it whenever you are ready — it does not start until you activate it.",
+      "Keep this email safe. The code can be used once.",
+    ],
+    button: {
+      label: "Redeem my access pass",
+      url: input.redeemUrl,
+    },
+    facts: [
+      { label: "Pass", value: input.planName },
+      { label: "Length", value: `${input.durationDays} days` },
+      { label: "Code", value: input.code },
+    ],
+    note:
+      "If you did not request this code you can ignore this email; nothing has been activated.",
+    footerNote:
+      "You are receiving this email because an access pass code was issued to this address.",
+  });
+
+  const text = [
+    `Your ${input.planName} access pass code`,
+    "",
+    `Pass: ${input.planName}`,
+    `Length: ${input.durationDays} days`,
+    `Code: ${input.code}`,
+    "",
+    "Redeem it here:",
+    input.redeemUrl,
+    "",
+    "The code can be used once. It does not start until you redeem it.",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export interface AccessPassRevokedInput {
+  planName: string;
+  reason: string;
+}
+
+/** Explains why a pass was revoked. */
+export function accessPassRevokedEmail(
+  input: AccessPassRevokedInput,
+): { subject: string; html: string; text: string } {
+  const subject = `Your ${input.planName} access pass was revoked`;
+  const html = emailLayout({
+    preheader: `An administrator revoked your ${input.planName} access pass.`,
+    eyebrow: "Access pass update",
+    headline: "Your pass was revoked",
+    intro: [
+      `An administrator revoked your ${input.planName} access pass. Access stops immediately.`,
+      "If you think this was a mistake, reply to this email or contact support.",
+    ],
+    button: {
+      label: "View my access",
+      url: process.env.WEB_PUBLIC_URL?.replace(/\/+$/, "") + "/business/plan" ||
+        "http://localhost:4088/business/plan",
+    },
+    facts: [
+      { label: "Pass", value: input.planName },
+      { label: "Reason", value: input.reason },
+    ],
+    footerNote: "You are receiving this because an access pass was revoked on your account.",
+  });
+
+  const text = [
+    `Your ${input.planName} access pass was revoked.`,
+    `Reason: ${input.reason}`,
+    "",
+    "Access stops immediately. Contact support if you think this was a mistake.",
+  ].join("\n");
+
+  return { subject, html, text };
+}

@@ -17,6 +17,8 @@ import type { SessionUser } from "../auth/auth.types.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { fromMinorPence, toMinorPence } from "../common/money.js";
 import { CentralAccessService } from "./central-access.service.js";
+import { CentralPassProvisionerService } from "./central-pass-provisioner.service.js";
+import { AccessEntitlementService } from "./access-entitlement.service.js";
 import { BusinessLocationService } from "./business-location.service.js";
 import {
   accessPreferenceFor,
@@ -57,10 +59,15 @@ export class BusinessContextService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly centralAccess: CentralAccessService,
+    private readonly centralPasses: CentralPassProvisionerService,
+    private readonly accessEntitlement: AccessEntitlementService,
     private readonly location: BusinessLocationService,
   ) {}
 
-  async resolve(session: SessionUser): Promise<BusinessContext> {
+  async resolve(
+    session: SessionUser,
+    options: { forceCentral?: boolean } = {},
+  ): Promise<BusinessContext> {
     let user = await this.prisma.user.findUnique({
       where: { id: session.id },
     });
@@ -71,11 +78,14 @@ export class BusinessContextService {
 
     // Central Hub remains authoritative. Refresh the cached entitlement before
     // resolving the local plan so a membership/pass/trial can open access.
-    const resolved = await this.centralAccess.revalidate(user);
+    const resolved = await this.centralAccess.revalidate(user, {
+      force: options.forceCentral,
+    });
     user = resolved.user;
 
     const config = await this.getConfig();
     const business = await this.findOrCreateBusiness(user);
+
     // Central Hub owns the location. A business that reached Groups before
     // its profile was mirrored gets its chain resolved from the postcode, so
     // it is never filed under a placeholder such as "Unspecified".
@@ -87,11 +97,26 @@ export class BusinessContextService {
       });
     }
 
-    const plan = await this.findOrCreatePlan(
+    // Reconcile a Central Hub access pass into the grant ledger before the
+    // plan is read, so a brand-new business and a renewal both work on this
+    // request. Plans and memberships still win in the resolver below.
+    await this.centralPasses.sync(
+      business.id,
+      resolved.decision,
+      resolved.packages,
+    );
+
+    const resolvedPlan = await this.findOrCreatePlan(
       user,
       business,
       config,
       resolved.decision,
+    );
+    // Access passes are the fallback when no local plan/membership is live.
+    const plan = await this.accessEntitlement.project(business.id, resolvedPlan);
+    const entitlement = await this.accessEntitlement.resolve(
+      business.id,
+      plan,
     );
     await this.applyTemporaryAccessExpiry(user, business, plan, config);
     const partner = await this.prisma.partner.findFirst({
@@ -105,6 +130,7 @@ export class BusinessContextService {
       config,
       partner,
       centralAccess: resolved.decision,
+      entitlement,
     };
   }
 
@@ -320,6 +346,20 @@ export class BusinessContextService {
 
     if (!existing) {
       return this.createInitialPlan(user, business, config, centralDecision);
+    }
+
+    // An access-pass projection is kept intact unless a live local plan or a
+    // Central membership/trial takes over. The entitlement service then
+    // validates the pass and restores the local plan when it ends.
+    if (existing.accessSource === "access_pass") {
+      const local = localPlanSnapshot(existing);
+      const centralAvailable =
+        Boolean(centralDecision?.allowed) &&
+        centralDecision?.source !== "none" &&
+        !isExpired(centralDecision?.expiresAt);
+      if (!isLocalSnapshotActive(local) && !centralAvailable) {
+        return existing;
+      }
     }
 
     const now = Date.now();
@@ -540,6 +580,32 @@ export class BusinessContextService {
     config: BusinessConfig,
     centralDecision: AccessDecision | null,
   ) {
+    // A brand-new business with a paid membership, access pass or trial must
+    // open on its first request. Writing a Pending local plan here would hide
+    // the Central entitlement until the second request.
+    if (centralDecision?.allowed) {
+      const data = await this.centralPlanData(
+        null,
+        centralDecision,
+        user.membershipPlanName,
+      );
+      try {
+        return await this.prisma.businessPlan.create({
+          data: {
+            ...(data as Prisma.BusinessPlanUncheckedCreateInput),
+            businessId: business.id,
+          },
+        });
+      } catch (error) {
+        // Concurrent first request created it already.
+        const raced = await this.prisma.businessPlan.findUnique({
+          where: { businessId: business.id },
+        });
+        if (raced) return raced;
+        throw error;
+      }
+    }
+
     const planName =
       (user.membershipTier ?? business.tier).trim() || "Free";
     const variant = normalizeVariant(user.membershipPlanName);
@@ -645,9 +711,44 @@ export class BusinessContextService {
     decision: AccessDecision,
     variantHint?: string | null,
   ): Promise<Prisma.BusinessPlanUpdateInput> {
+    const expiresAt = toDate(decision.expiresAt);
+
+    // A pass is not a subscription-plan row. Never look it up in the `Plan`
+    // catalogue; the effective grant is projected by AccessEntitlementService
+    // on the same request.
+    if (decision.source === "access_pass") {
+      return {
+        variant: "Standard",
+        planId: null,
+        planName: decision.planName ?? "Access Pass",
+        status: "Active",
+        paid: true,
+        accessDays: expiresAt
+          ? Math.max(
+              1,
+              Math.ceil(
+                (expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+              ),
+            )
+          : (existing?.accessDays ?? 1),
+        accessFeeMinor: 0,
+        accessExpiresAt: expiresAt,
+        accessSource: "access_pass",
+        externalPlanId: decision.planId,
+        membershipName: decision.membershipName,
+        accessReason: null,
+        upgradeUrl: decision.upgradeUrl ?? null,
+        programmeTasks: Prisma.JsonNull,
+        centralQuotas: {
+          quotas: decision.quotas,
+          limits: decision.limits,
+          features: decision.features,
+        } as Prisma.InputJsonValue,
+      };
+    }
+
     const identity = await this.centralIdentity(decision, variantHint);
     const { variant, planName } = identity;
-    const expiresAt = toDate(decision.expiresAt);
     const accessDays = expiresAt
       ? Math.max(
           1,

@@ -27,6 +27,7 @@ import {
   applicableMandatoryCircles,
   unsatisfiedMandatoryCircles,
 } from "../business.rules.js";
+import { quotaLimit } from "../../access-passes/pass-config.js";
 import {
   assertPartnerPermission,
   partnerPermissionsFor,
@@ -542,14 +543,15 @@ export class BusinessCirclesService {
   }
 
   private async assertQuota(ctx: BusinessContext) {
-    const [count, quota] = await Promise.all([
+    const [count, rawQuota] = await Promise.all([
       this.prisma.circle.count({ where: { businessId: ctx.business.id } }),
       this.circleQuota(ctx),
     ]);
+    const quota = quotaLimit(rawQuota);
     if (count >= quota) {
       throw new ForbiddenException({
         code: "CIRCLE_QUOTA_REACHED",
-        message: `Your plan allows ${quota} circles.`,
+        message: `Your plan allows ${rawQuota} circles.`,
       });
     }
   }
@@ -594,6 +596,16 @@ export class BusinessCirclesService {
   }
 
   private async circleQuota(ctx: BusinessContext) {
+    if (ctx.entitlement?.kind === "pass") {
+      const passQuota = Number(ctx.entitlement.quotas.maxCircles ?? 0);
+      const partner = partnerPermissionsFor(
+        ctx.partner,
+        ctx.config.partnerDefaults,
+      );
+      return partner
+        ? Math.min(quotaLimit(passQuota), partner.maxCircles)
+        : passQuota;
+    }
     const plan = ctx.plan.planId
       ? await this.prisma.plan.findUnique({
           where: { id: ctx.plan.planId },
@@ -651,7 +663,7 @@ export class BusinessCirclesService {
     // Mandatory circles are still circles. Do not auto-create past the plan
     // (or partner) quota; the unsatisfied mandatory rule remains visible so the
     // business can upgrade or tidy existing circles first.
-    const quota = await this.circleQuota(ctx);
+    const quota = quotaLimit(await this.circleQuota(ctx));
     let current = existing.length;
 
     for (const rule of missing) {

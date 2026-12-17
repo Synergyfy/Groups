@@ -2,6 +2,8 @@ import { NavLink } from "react-router-dom";
 import type { ReactNode } from "react";
 
 export interface BottomNavItem {
+  /** Stable id used by access-pass `disabledNavIds`. */
+  id: string;
   to: string;
   label: string;
   icon: ReactNode;
