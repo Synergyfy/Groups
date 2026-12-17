@@ -40,6 +40,7 @@ import AdminGroupsHubPage from "../features/admin/AdminGroupsHubPage";
 import AdminPlansPage from "../features/admin/AdminPlansPage";
 import AdminAccessPassesPage from "../features/admin/AdminAccessPassesPage";
 import AdminSettingsReportsPage from "../features/admin/AdminSettingsReportsPage";
+import AdminDashboardAccessPage from "../features/admin/AdminDashboardAccessPage";
 import AdminGroupsDashboardPage from "../features/admin/AdminGroupsDashboardPage";
 import AdminGroupListPage from "../features/admin/AdminGroupListPage";
 import AdminGroupDetailsPage from "../features/admin/AdminGroupDetailsPage";
@@ -80,6 +81,8 @@ import {
   PaymentCancelPage,
   PaymentReturnPage,
 } from "../features/payments/PaymentReturnPage";
+import { DashboardAccessProvider } from "../dashboard-access/DashboardAccessProvider";
+import DashboardAccessPreviewPage from "../dashboard-access/DashboardAccessPreviewPage";
 
 const businessRoutes = [
   { index: true, element: <Navigate to="/business/groups" replace /> },
@@ -236,6 +239,10 @@ const adminRoutes = [
     element: <AdminSettingsReportsPage />,
   },
   {
+    path: "dashboard-access",
+    element: <AdminDashboardAccessPage />,
+  },
+  {
     path: "groups/dashboard",
     element: <AdminGroupsDashboardPage />,
   },
@@ -293,6 +300,10 @@ export const routes: RouteObject[] = [
   {
     path: "/auth/callback",
     element: <AuthCallbackPage />,
+  },
+  {
+    path: "/preview/dashboard-access",
+    element: <DashboardAccessPreviewPage />,
   },
   {
     path: "/payment/return",
@@ -362,9 +373,11 @@ export const routes: RouteObject[] = [
     path: "/business",
     element: (
       <RoleGuard allow="business">
-        <BusinessDataProvider>
-          <BusinessLayout />
-        </BusinessDataProvider>
+        <DashboardAccessProvider surface="business">
+          <BusinessDataProvider>
+            <BusinessLayout />
+          </BusinessDataProvider>
+        </DashboardAccessProvider>
       </RoleGuard>
     ),
     children: [...businessRoutes, { path: "*", element: <NotFoundPage /> }],
@@ -382,9 +395,11 @@ export const routes: RouteObject[] = [
     path: "/consumer",
     element: (
       <RoleGuard allow="consumer">
-        <ConsumerDataProvider>
-          <ConsumerLayout />
-        </ConsumerDataProvider>
+        <DashboardAccessProvider surface="consumer">
+          <ConsumerDataProvider>
+            <ConsumerLayout />
+          </ConsumerDataProvider>
+        </DashboardAccessProvider>
       </RoleGuard>
     ),
     children: [

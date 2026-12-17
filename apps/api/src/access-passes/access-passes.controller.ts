@@ -9,6 +9,7 @@ import type { SessionUser } from "../auth/auth.types.js";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import { AllowLockedBusinessAccess } from "../business/business-access.decorator.js";
 import { BusinessOnly } from "../business/business-only.decorator.js";
+import { RequireDashboardPage } from "../dashboard-access/require-dashboard-page.decorator.js";
 import { AccessPassesService } from "./access-passes.service.js";
 import {
   ConfirmPassPurchaseDto,
@@ -23,6 +24,7 @@ import {
 @Controller("access-passes")
 @BusinessOnly()
 @AllowLockedBusinessAccess()
+@RequireDashboardPage("business.access-passes")
 export class AccessPassesController {
   constructor(private readonly passes: AccessPassesService) {}
 

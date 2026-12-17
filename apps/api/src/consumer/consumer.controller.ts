@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { SessionUser } from "../auth/auth.types.js";
+import { RequireDashboardPage } from "../dashboard-access/require-dashboard-page.decorator.js";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import { centralProfileConflict } from "../mcom/central-profile.js";
 import { ConsumerOnly } from "./consumer-only.decorator.js";
@@ -26,6 +27,7 @@ export class ConsumerController {
   ) {}
 
   @Get("profile")
+  @RequireDashboardPage("consumer.account")
   profile(@CurrentUser() user: SessionUser) {
     return this.consumer.profile(user);
   }
@@ -35,12 +37,14 @@ export class ConsumerController {
    * clients get a clear "edit in Central Hub" instruction instead of a 404.
    */
   @Patch("profile")
+  @RequireDashboardPage("consumer.account")
   updateProfile() {
     throw centralProfileConflict(this.config, "consumer");
   }
 
   /** Local-only communication preferences (not part of the Central profile). */
   @Patch("preferences")
+  @RequireDashboardPage("consumer.account")
   updatePreferences(
     @CurrentUser() user: SessionUser,
     @Body() dto: UpdateConsumerPreferencesDto,
@@ -49,21 +53,25 @@ export class ConsumerController {
   }
 
   @Get("dashboard")
+  @RequireDashboardPage("consumer.home")
   dashboard(@CurrentUser() user: SessionUser) {
     return this.consumer.dashboard(user);
   }
 
   @Get("groups")
+  @RequireDashboardPage("consumer.my-groups")
   groups(@CurrentUser() user: SessionUser) {
     return this.consumer.groups(user);
   }
 
   @Get("groups/explore")
+  @RequireDashboardPage("consumer.discover")
   explore(@Query("city") city?: string, @Query("search") search?: string) {
     return this.consumer.discover(city, search);
   }
 
   @Get("groups/:id")
+  @RequireDashboardPage("consumer.groups.detail")
   group(
     @CurrentUser() user: SessionUser,
     @Param("id", ParseUUIDPipe) id: string,
@@ -72,6 +80,7 @@ export class ConsumerController {
   }
 
   @Get("groups/:id/activity")
+  @RequireDashboardPage("consumer.groups.detail")
   groupActivity(
     @CurrentUser() user: SessionUser,
     @Param("id", ParseUUIDPipe) id: string,
@@ -80,11 +89,13 @@ export class ConsumerController {
   }
 
   @Get("circles")
+  @RequireDashboardPage("consumer.circles.detail")
   circles(@CurrentUser() user: SessionUser) {
     return this.consumer.circles(user);
   }
 
   @Get("circles/:id")
+  @RequireDashboardPage("consumer.circles.detail")
   circle(
     @CurrentUser() user: SessionUser,
     @Param("id", ParseUUIDPipe) id: string,
@@ -109,6 +120,7 @@ export class ConsumerController {
   }
 
   @Post("groups/:id/activity")
+  @RequireDashboardPage("consumer.groups.detail")
   postActivity(
     @CurrentUser() user: SessionUser,
     @Param("id", ParseUUIDPipe) id: string,
@@ -118,6 +130,7 @@ export class ConsumerController {
   }
 
   @Get("invitations")
+  @RequireDashboardPage("consumer.invitations")
   invitations(
     @CurrentUser() user: SessionUser,
     @Query("status") status?: string,
@@ -126,6 +139,7 @@ export class ConsumerController {
   }
 
   @Get("invitations/:id")
+  @RequireDashboardPage("consumer.invitations.detail")
   invitation(
     @CurrentUser() user: SessionUser,
     @Param("id") id: string,

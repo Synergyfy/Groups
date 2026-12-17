@@ -10,6 +10,7 @@ import {
   Query,
 } from "@nestjs/common";
 import type { SessionUser } from "../../auth/auth.types.js";
+import { RequireDashboardPage } from "../../dashboard-access/require-dashboard-page.decorator.js";
 import { CurrentUser } from "../../auth/current-user.decorator.js";
 import { BusinessOnly } from "../business-only.decorator.js";
 import { BusinessContextService } from "../business-context.service.js";
@@ -33,6 +34,7 @@ export class BusinessNetworkController {
   ) {}
 
   @Get("stats")
+  @RequireDashboardPage("business.network.lists")
   async stats(@CurrentUser() user: SessionUser) {
     return this.network.stats(await this.context.resolve(user));
   }
@@ -43,6 +45,7 @@ export class BusinessNetworkController {
   }
 
   @Post("lists")
+  @RequireDashboardPage("business.network.lists")
   async createList(
     @Body() dto: CreateNetworkListDto,
     @CurrentUser() user: SessionUser,
@@ -56,6 +59,7 @@ export class BusinessNetworkController {
   }
 
   @Patch("lists/:id")
+  @RequireDashboardPage("business.network.lists")
   async updateList(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateNetworkListDto,
@@ -69,11 +73,13 @@ export class BusinessNetworkController {
   }
 
   @Delete("lists/:id")
+  @RequireDashboardPage("business.network.lists")
   async removeList(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.network.removeList(await this.context.resolve(user), id);
   }
 
   @Get("contacts")
+  @RequireDashboardPage("business.contacts")
   async contacts(
     @Query() query: BusinessNetworkContactQueryDto,
     @CurrentUser() user: SessionUser,
@@ -85,6 +91,7 @@ export class BusinessNetworkController {
   }
 
   @Post("contacts")
+  @RequireDashboardPage("business.contacts")
   async createContact(
     @Body() dto: CreateNetworkContactDto,
     @CurrentUser() user: SessionUser,
@@ -93,11 +100,13 @@ export class BusinessNetworkController {
   }
 
   @Get("contacts/:id")
+  @RequireDashboardPage("business.contacts")
   async contact(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.network.getContact(await this.context.resolve(user), id);
   }
 
   @Post("contacts/:id/confirm")
+  @RequireDashboardPage("business.contacts")
   async confirmContact(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: ConfirmNetworkContactDto,
@@ -111,6 +120,7 @@ export class BusinessNetworkController {
   }
 
   @Patch("contacts/:id/confirm")
+  @RequireDashboardPage("business.contacts")
   async confirmContactPatch(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: ConfirmNetworkContactDto,
@@ -124,6 +134,7 @@ export class BusinessNetworkController {
   }
 
   @Post("contacts/:id/lists")
+  @RequireDashboardPage("business.contacts")
   async assignContactLists(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: AssignContactListsDto,
@@ -137,6 +148,7 @@ export class BusinessNetworkController {
   }
 
   @Patch("contacts/:id/status")
+  @RequireDashboardPage("business.contacts")
   async updateContactStatus(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateContactStatusDto,
@@ -150,6 +162,7 @@ export class BusinessNetworkController {
   }
 
   @Delete("contacts/:id")
+  @RequireDashboardPage("business.contacts")
   async removeContact(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: SessionUser,

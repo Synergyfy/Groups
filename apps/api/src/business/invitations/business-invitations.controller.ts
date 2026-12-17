@@ -8,6 +8,7 @@ import {
   Query,
 } from "@nestjs/common";
 import type { SessionUser } from "../../auth/auth.types.js";
+import { RequireDashboardPage } from "../../dashboard-access/require-dashboard-page.decorator.js";
 import { CurrentUser } from "../../auth/current-user.decorator.js";
 import { BusinessOnly } from "../business-only.decorator.js";
 import { BusinessContextService } from "../business-context.service.js";
@@ -26,6 +27,7 @@ export class BusinessInvitationsController {
   ) {}
 
   @Get()
+  @RequireDashboardPage("business.invitations")
   async list(
     @Query() query: BusinessInvitationQueryDto,
     @CurrentUser() user: SessionUser,
@@ -34,6 +36,7 @@ export class BusinessInvitationsController {
   }
 
   @Get(":id")
+  @RequireDashboardPage("business.invitations.detail")
   async get(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
     return this.invitations.get(await this.context.resolve(user), id);
   }

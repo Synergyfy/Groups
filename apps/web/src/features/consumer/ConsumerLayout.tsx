@@ -1,21 +1,24 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import {
-  LayoutGrid,
-  Users,
-  Compass,
-  Mail,
-  UserCircle,
-  LogOut,
-  Bell,
-} from "lucide-react";
+import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Bell, LogOut } from "lucide-react";
 import { useConsumerData } from "../../consumer/ConsumerDataProvider";
 import { readParticipantSession, clearAuthSession } from "../../app/authSession";
 import { authApi } from "../../app/api";
+import { useDashboardAccess } from "../../dashboard-access/DashboardAccessProvider";
+import {
+  CatalogBottomNav,
+  CatalogSidebar,
+} from "../../dashboard-access/CatalogNav";
+import DashboardAccessOutlet from "../../dashboard-access/DashboardAccessOutlet";
+import BottomSheet from "../../components/ui/BottomSheet";
 
 export default function ConsumerLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const session = readParticipantSession();
-  const { groups, invitations, profile } = useConsumerData();
+  const { invitations, profile } = useConsumerData();
+  const { navigation } = useDashboardAccess();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const consumerName =
     profile?.name ||
@@ -23,9 +26,8 @@ export default function ConsumerLayout() {
     "Member";
 
   const pendingInvites = invitations.filter(
-    (inv) => inv.kind === "invite" && inv.status === "pending"
+    (inv) => inv.kind === "invite" && inv.status === "pending",
   );
-  const myGroups = groups;
 
   const handleSignOut = async () => {
     try {
@@ -34,6 +36,11 @@ export default function ConsumerLayout() {
       clearAuthSession();
       navigate("/");
     }
+  };
+
+  const navigateCatalog = (to: string) => {
+    setMenuOpen(false);
+    navigate(to);
   };
 
   return (
@@ -49,98 +56,19 @@ export default function ConsumerLayout() {
           </svg>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold tracking-tight text-white">CHS Groups</p>
-            <p className="truncate text-[10px] font-medium text-gold-400/90">Consumer Space</p>
+            <p className="truncate text-[10px] font-medium text-gold-300/90">Consumer Space</p>
           </div>
         </div>
 
         {/* Sidebar Nav */}
-        <nav className="flex flex-1 flex-col gap-1.5 p-3" aria-label="Desktop consumer navigation">
-          <NavLink
-            to="/consumer"
-            end
-            className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-gold-500/15 text-gold-200 border border-gold-500/30"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <span className="flex items-center gap-3">
-              <LayoutGrid className="size-4" /> Home
-            </span>
-          </NavLink>
-
-          <NavLink
-            to="/consumer/my-groups"
-            className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-gold-500/15 text-gold-200 border border-gold-500/30"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <span className="flex items-center gap-3">
-              <Users className="size-4" /> My Groups
-            </span>
-            {myGroups.length > 0 && (
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                {myGroups.length}
-              </span>
-            )}
-          </NavLink>
-
-          <NavLink
-            to="/consumer/invitations"
-            className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-gold-500/15 text-gold-200 border border-gold-500/30"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <span className="flex items-center gap-3">
-              <Mail className="size-4" /> Invitations
-            </span>
-            {pendingInvites.length > 0 && (
-              <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
-                {pendingInvites.length}
-              </span>
-            )}
-          </NavLink>
-
-          <NavLink
-            to="/consumer/discover"
-            className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-gold-500/15 text-gold-200 border border-gold-500/30"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <span className="flex items-center gap-3">
-              <Compass className="size-4" /> Discover Groups
-            </span>
-          </NavLink>
-
-          <NavLink
-            to="/consumer/account"
-            className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-gold-500/15 text-gold-200 border border-gold-500/30"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <span className="flex items-center gap-3">
-              <UserCircle className="size-4" /> My Profile
-            </span>
-          </NavLink>
-        </nav>
+        <div className="flex flex-1 flex-col overflow-y-auto">
+          <CatalogSidebar
+            surface="consumer"
+            sections={navigation}
+            pathname={location.pathname}
+            onNavigate={navigateCatalog}
+          />
+        </div>
 
         {/* Profile Footer */}
         <div className="border-t border-white/10 p-4">
@@ -165,23 +93,34 @@ export default function ConsumerLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <header className="flex items-center justify-between border-b border-white/10 bg-ink-900/70 px-4 py-3 backdrop-blur md:hidden">
-          <NavLink to="/consumer" className="flex items-center gap-2.5">
+          <a
+            href="/consumer"
+            onClick={(event) => {
+              event.preventDefault();
+              navigateCatalog("/consumer");
+            }}
+            className="flex items-center gap-2.5"
+          >
             <svg viewBox="0 0 32 32" className="size-6 shrink-0" aria-label="CHS Groups">
               <circle cx="16" cy="16" r="15" fill="#0a0f1c" stroke="#e6a92b" strokeWidth="2" />
               <circle cx="16" cy="16" r="3.5" fill="#e6a92b" />
             </svg>
             <span className="text-xs font-bold text-white">CHS Groups</span>
-          </NavLink>
+          </a>
 
           <div className="flex items-center gap-3">
             {pendingInvites.length > 0 && (
-              <NavLink
-                to="/consumer/invitations"
+              <a
+                href="/consumer/invitations"
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigateCatalog("/consumer/invitations");
+                }}
                 className="flex items-center gap-1 rounded-full bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-300"
               >
                 <Bell className="size-3 text-gold-400" />
                 <span>{pendingInvites.length}</span>
-              </NavLink>
+              </a>
             )}
             <button
               type="button"
@@ -193,71 +132,33 @@ export default function ConsumerLayout() {
           </div>
         </header>
 
-        {/* Mobile bottom navigation (4 destinations: Home · My Groups · Discover · Profile) */}
-        <nav
-          className="fixed bottom-0 left-0 right-0 z-30 flex border-t border-white/10 bg-ink-950/95 backdrop-blur md:hidden"
-          aria-label="Mobile consumer navigation"
-        >
-          <NavLink
-            to="/consumer"
-            end
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
-                isActive ? "text-gold-400" : "text-slate-400 hover:text-slate-200"
-              }`
-            }
-          >
-            <LayoutGrid className="size-4" />
-            <span>Home</span>
-          </NavLink>
-
-          <NavLink
-            to="/consumer/my-groups"
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
-                isActive ? "text-gold-400" : "text-slate-400 hover:text-slate-200"
-              }`
-            }
-          >
-            <div className="relative">
-              <Users className="size-4" />
-              {myGroups.length > 0 && (
-                <span className="absolute -right-2 -top-1 size-1.5 rounded-full bg-gold-400" />
-              )}
-            </div>
-            <span>My Groups</span>
-          </NavLink>
-
-          <NavLink
-            to="/consumer/discover"
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
-                isActive ? "text-gold-400" : "text-slate-400 hover:text-slate-200"
-              }`
-            }
-          >
-            <Compass className="size-4" />
-            <span>Discover</span>
-          </NavLink>
-
-          <NavLink
-            to="/consumer/account"
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${
-                isActive ? "text-gold-400" : "text-slate-400 hover:text-slate-200"
-              }`
-            }
-          >
-            <UserCircle className="size-4" />
-            <span>Profile</span>
-          </NavLink>
-        </nav>
+        {/* Mobile bottom navigation + More sheet */}
+        <CatalogBottomNav
+          surface="consumer"
+          sections={navigation}
+          pathname={location.pathname}
+          onNavigate={navigateCatalog}
+          onMore={() => setMenuOpen(true)}
+        />
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto px-4 py-5 pb-24 md:px-7 md:py-6 md:pb-6">
-          <Outlet />
+          <DashboardAccessOutlet />
         </main>
       </div>
+
+      <BottomSheet
+        open={menuOpen}
+        title="Menu"
+        onClose={() => setMenuOpen(false)}
+      >
+        <CatalogSidebar
+          surface="consumer"
+          sections={navigation}
+          pathname={location.pathname}
+          onNavigate={navigateCatalog}
+        />
+      </BottomSheet>
     </div>
   );
 }

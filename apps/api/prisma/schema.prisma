@@ -910,3 +910,52 @@ model PassEmail {
   @@index([status, nextAttemptAt])
   @@map("pass_emails")
 }
+
+// ---------------------------------------------------------------------------
+// Admin-controlled dashboard navigation access
+// ---------------------------------------------------------------------------
+
+/// Singleton control row. `version` is incremented on every real save and is
+/// used for optimistic concurrency control by the admin editor.
+model DashboardAccessControl {
+  id             String   @id @default("default")
+  version        Int      @default(1)
+  updatedBy      String?  @map("updated_by")
+  updatedByName  String?  @map("updated_by_name")
+  updatedByEmail String?  @map("updated_by_email")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("dashboard_access_control")
+}
+
+/// Raw per-audience gate overrides. Composite key (surface, entityType,
+/// entityKey). Missing row means enabled. Keys are never reused for different
+/// pages; stale rows for removed catalog keys are ignored by the resolver.
+model DashboardAccessState {
+  surface    String
+  entityType String   @map("entity_type")
+  entityKey  String   @map("entity_key")
+  enabled    Boolean  @default(true)
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([surface, entityType, entityKey])
+  @@map("dashboard_access_states")
+}
+
+/// Append-only audit log of committed dashboard access changes.
+model DashboardAccessAuditLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  version          Int
+  actorId          String   @map("actor_id")
+  actorName        String   @map("actor_name")
+  actorEmail       String?  @map("actor_email")
+  catalogVersion   String   @map("catalog_version")
+  changes          Json
+  effectiveSummary Json     @map("effective_summary")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([version])
+  @@index([createdAt])
+  @@map("dashboard_access_audit_logs")
+}

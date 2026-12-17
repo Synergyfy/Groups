@@ -26,6 +26,7 @@ import type { BusinessHydratePayload, BusinessStats } from "../store/reducer";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../app/api";
 import { clearAuthSession, loginPathForRole, type AuthRole } from "../app/authSession";
+import { useDashboardAccess } from "../dashboard-access/DashboardAccessProvider";
 import {
   businessApi,
   type BusinessCampaignsResponse,
@@ -220,6 +221,12 @@ export function BusinessDataProvider({ children }: { children: ReactNode }) {
 
   const requestId = useRef(0);
   const redirectingToLogin = useRef(false);
+  const access = useDashboardAccess();
+  const snapshotVersion = access.snapshot?.version ?? 0;
+  const getPageDecisionRef = useRef(access.getPageDecision);
+  useEffect(() => {
+    getPageDecisionRef.current = access.getPageDecision;
+  }, [access.getPageDecision]);
 
   const load = useCallback(
     async (initial: boolean) => {
@@ -229,6 +236,13 @@ export function BusinessDataProvider({ children }: { children: ReactNode }) {
       setError(null);
 
       try {
+        const allowed = (pageKey: string) =>
+          getPageDecisionRef.current(pageKey)?.allowed === true;
+        const allowedRequest = <T,>(
+          pageKey: string,
+          request: () => Promise<T>,
+        ): Promise<T | null> =>
+          allowed(pageKey) ? optional(request()) : Promise.resolve(null);
         const [
           dashboardResult,
           configResult,
@@ -254,27 +268,43 @@ export function BusinessDataProvider({ children }: { children: ReactNode }) {
           businessApi.config(),
           businessApi.plan(),
           businessApi.profile(),
-          optional(businessApi.overview()),
-          optional(businessApi.explore({ limit: 100 })),
-          optional(businessApi.network()),
-          optional(businessApi.invitations({ tab: "all", limit: 100 })),
+          allowedRequest("business.groups.overview", () =>
+            businessApi.overview(),
+          ),
+          allowedRequest("business.groups.explore", () =>
+            businessApi.explore({ limit: 100 }),
+          ),
+          allowedRequest("business.groups.network", () =>
+            businessApi.network(),
+          ),
+          allowedRequest("business.invitations", () =>
+            businessApi.invitations({ tab: "all", limit: 100 }),
+          ),
           optional(businessApi.networkLists()),
-          optional(businessApi.contacts({ limit: 100 })),
-          optional(businessApi.circles({ limit: 100 })),
+          allowedRequest("business.contacts", () =>
+            businessApi.contacts({ limit: 100 }),
+          ),
+          allowedRequest("business.circles", () =>
+            businessApi.circles({ limit: 100 }),
+          ),
           optional(businessApi.directory({ limit: 100 })),
           optional(businessApi.programmes()),
           optional(businessApi.campaigns({ limit: 100 })),
           optional(businessApi.rewards({ limit: 100 })),
-          optional(businessApi.community()),
-          optional(businessApi.location()),
+          allowedRequest("business.community", () =>
+            businessApi.community(),
+          ),
+          allowedRequest("business.location", () =>
+            businessApi.location(),
+          ),
           optional(businessApi.locations()),
-          optional(businessApi.journey()),
+          allowedRequest("business.journey", () => businessApi.journey()),
         ]);
 
         if (current !== requestId.current) return;
 
         const details: Record<string, CircleDetailResponse> = {};
-        if (circlesResult) {
+        if (circlesResult && allowed("business.circles.detail")) {
           const loaded = await Promise.all(
             circlesResult.items.map(async (circle) => {
               const detail = await optional(businessApi.circle(circle.id));
@@ -397,13 +427,13 @@ export function BusinessDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    // Bootstrap hydration runs once; the provider blocks children until it settles.
+    // Bootstrap hydration and reload after a committed access version change.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(true);
     return () => {
       requestId.current += 1;
     };
-  }, [load]);
+  }, [load, snapshotVersion]);
 
   const refresh = useCallback(async () => {
     await load(false);

@@ -12,6 +12,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import type { Response } from "express";
 import type { SessionUser } from "../../auth/auth.types.js";
+import { RequireDashboardPage } from "../../dashboard-access/require-dashboard-page.decorator.js";
 import { CurrentUser } from "../../auth/current-user.decorator.js";
 import { centralProfileConflict } from "../../mcom/central-profile.js";
 import { AllowLockedBusinessAccess } from "../business-access.decorator.js";
@@ -37,12 +38,14 @@ export class BusinessAccountController {
   ) {}
 
   @Get("overview")
+  @RequireDashboardPage("business.groups.overview")
   async overview(@CurrentUser() user: SessionUser) {
     return this.platform.getOverview(await this.context.resolve(user));
   }
 
   @Get("profile")
   @AllowLockedBusinessAccess()
+  @RequireDashboardPage("business.settings")
   async profile(@CurrentUser() user: SessionUser) {
     return this.platform.getProfile(await this.context.resolve(user));
   }
@@ -53,6 +56,7 @@ export class BusinessAccountController {
    * the next Central Hub sync would overwrite.
    */
   @Patch("profile")
+  @RequireDashboardPage("business.settings")
   updateProfile() {
     throw centralProfileConflict(this.appConfig, "business");
   }
@@ -65,12 +69,14 @@ export class BusinessAccountController {
 
   @Get("plan")
   @AllowLockedBusinessAccess()
+  @RequireDashboardPage("business.plan")
   async plan(@CurrentUser() user: SessionUser) {
     return this.platform.getPlan(await this.context.resolve(user));
   }
 
   @Post("plan/activate")
   @AllowLockedBusinessAccess()
+  @RequireDashboardPage("business.plan")
   async activatePlan(
     @Body() dto: ActivatePlanDto,
     @CurrentUser() user: SessionUser,
@@ -83,6 +89,7 @@ export class BusinessAccountController {
 
   @Post("plan/access-source")
   @AllowLockedBusinessAccess()
+  @RequireDashboardPage("business.plan")
   async selectAccessSource(
     @Body() dto: SelectPlanAccessSourceDto,
     @CurrentUser() user: SessionUser,
@@ -95,6 +102,7 @@ export class BusinessAccountController {
 
   @Get("journey")
   @AllowLockedBusinessAccess()
+  @RequireDashboardPage("business.journey")
   async journey(@CurrentUser() user: SessionUser) {
     return this.platform.getJourney(await this.context.resolve(user));
   }
@@ -163,11 +171,13 @@ export class BusinessPlatformController {
   }
 
   @Get("community")
+  @RequireDashboardPage("business.community")
   async community(@CurrentUser() user: SessionUser) {
     return this.platform.getCommunity(await this.context.resolve(user));
   }
 
   @Get("location")
+  @RequireDashboardPage("business.location")
   async location(@CurrentUser() user: SessionUser) {
     return this.platform.getLocation(await this.context.resolve(user));
   }

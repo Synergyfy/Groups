@@ -27,6 +27,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../app/api";
 import { clearAuthSession, loginPathForRole } from "../app/authSession";
+import { useDashboardAccess } from "../dashboard-access/DashboardAccessProvider";
 
 /** Where a visitor whose session died is sent to sign in again. */
 function loginTarget(): string {
@@ -120,6 +121,12 @@ export function ConsumerDataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const redirectingToLogin = useRef(false);
+  const access = useDashboardAccess();
+  const snapshotVersion = access.snapshot?.version ?? 0;
+  const canAccessRef = useRef(access.canAccessPage);
+  useEffect(() => {
+    canAccessRef.current = access.canAccessPage;
+  }, [access.canAccessPage]);
 
   const refresh = useCallback(async () => {
     try {
@@ -128,10 +135,12 @@ export function ConsumerDataProvider({ children }: { children: ReactNode }) {
         groupFromApi(group, group.membership ? [group.membership.memberId] : []),
       );
       let discovered: ConsumerGroupResponse[] = [];
-      try {
-        discovered = await consumerApi.explore();
-      } catch {
-        // Discovery is supplementary; keep the dashboard usable if it fails.
+      if (canAccessRef.current("consumer.discover")) {
+        try {
+          discovered = await consumerApi.explore();
+        } catch {
+          // Discovery is supplementary; keep the dashboard usable if it fails.
+        }
       }
       setProfile(dashboard.profile);
       setGroups(nextGroups);
@@ -160,10 +169,10 @@ export function ConsumerDataProvider({ children }: { children: ReactNode }) {
   }, [navigate]);
 
   useEffect(() => {
-    // Initial dashboard load; refresh only updates state after the request.
+    // Initial load and reload after a committed access version change.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
-  }, [refresh]);
+  }, [refresh, snapshotVersion]);
 
   const join = useCallback(
     async (id: string) => {

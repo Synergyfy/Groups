@@ -1,196 +1,51 @@
-import {
-  CircleDot,
-  Compass,
-  Contact,
-  Crown,
-  FolderKanban,
-  Globe,
-  ListChecks,
-  Mail,
-  MapPin,
-  MessageSquare,
-  Settings,
-  Ticket,
-  Users,
-} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import type {
+  DashboardNavPageNode,
+  DashboardNavSectionNode,
+} from "@247gbs/dashboard-access";
 import DashboardShell from "./DashboardShell";
-import type { NavSection } from "./Sidebar";
-import type { BottomNavItem } from "./BottomNav";
 import { useAppState } from "../store/selectors";
+import { useDashboardAccess } from "../dashboard-access/DashboardAccessProvider";
 
 // Business data (profile, plan, groups, invitations, …) is hydrated by
 // <BusinessDataProvider> before this layout renders.
 
-const BUSINESS_NAV: NavSection[] = [
-  {
-    title: "Groups",
-    items: [
-      {
-        id: "nav.groups.overview",
-        to: "/business/groups",
-        label: "Overview",
-        icon: <Users className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.groups.required",
-        to: "/business/groups/required",
-        label: "Required Groups",
-        icon: <ListChecks className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.groups.explore",
-        to: "/business/groups/explore",
-        label: "Explore Groups",
-        icon: <Compass className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.groups.mine",
-        to: "/business/groups/mine",
-        label: "My Groups",
-        icon: <FolderKanban className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-  {
-    title: "Network",
-    items: [
-      {
-        id: "nav.contacts",
-        to: "/business/contacts",
-        label: "Contacts",
-        icon: <Contact className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.network.lists",
-        to: "/business/network/lists",
-        label: "Network Lists",
-        icon: <Globe className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.circles",
-        to: "/business/circles",
-        label: "Circles",
-        icon: <CircleDot className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.invitations",
-        to: "/business/invitations",
-        label: "Invitations",
-        icon: <Mail className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.messages",
-        to: "/business/messages",
-        label: "Messages",
-        icon: <MessageSquare className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-  {
-    title: "Central Solution",
-    items: [
-      {
-        id: "nav.community",
-        to: "/business/community",
-        label: "National Community",
-        icon: <Users className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.location",
-        to: "/business/location",
-        label: "My Location",
-        icon: <MapPin className="size-4" />,
-        end: true,
-      },
-      // {
-      //   to: "/business/campaigns",
-      //   label: "Campaigns",
-      //   icon: <Megaphone className="size-4" />,
-      //   end: true,
-      // },
-      // { to: "/business/rewards", label: "Rewards", icon: <Gift className="size-4" />, end: true },
-      {
-        id: "nav.access-passes",
-        to: "/business/access-passes",
-        label: "Access Passes",
-        icon: <Ticket className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.plan",
-        to: "/business/plan",
-        label: "Plan",
-        icon: <Crown className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.settings",
-        to: "/business/settings",
-        label: "Account Settings",
-        icon: <Settings className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-];
-
-const PLAN_ONLY_NAV: NavSection[] = [
-  {
-    title: "Plan",
-    items: [
-      {
-        id: "nav.plan",
-        to: "/business/plan",
-        label: "Choose a plan",
-        icon: <Crown className="size-4" />,
-        end: true,
-      },
-      {
-        id: "nav.access-passes",
-        to: "/business/access-passes",
-        label: "Access passes",
-        icon: <Ticket className="size-4" />,
-        end: true,
-      },
-    ],
-  },
-];
-
-const BUSINESS_BOTTOM_NAV: BottomNavItem[] = [
-  { id: "nav.mobile.groups", to: "/business/groups", label: "Group", icon: <Users className="size-5" />, end: true },
-  { id: "nav.mobile.explore", to: "/business/groups/explore", label: "Explore", icon: <Compass className="size-5" />, end: true },
-  { id: "nav.mobile.circles", to: "/business/circles", label: "Circle", icon: <CircleDot className="size-5" />, end: true },
-];
-
-/** Hide navigation entries a pass has disabled. */
-function filterNav(
-  sections: NavSection[],
-  disabled: Set<string>,
-): NavSection[] {
-  if (disabled.size === 0) return sections;
-  return sections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => !disabled.has(item.id)),
-    }))
-    .filter((section) => section.items.length > 0);
+function planOnlyNavigation(
+  sections: DashboardNavSectionNode[],
+): DashboardNavSectionNode[] {
+  const pages: DashboardNavPageNode[] = [];
+  for (const section of sections) {
+    for (const page of section.pages) {
+      if (
+        page.key === "business.plan" ||
+        page.key === "business.access-passes"
+      ) {
+        pages.push({
+          ...page,
+          children: [],
+          bottomNav: false,
+        });
+      }
+    }
+  }
+  return [
+    {
+      key: "business.plan-only",
+      label: "Plan",
+      description: "Choose a plan or redeem an access pass.",
+      allowed: true,
+      coreLocked: true,
+      disableable: false,
+      pages,
+    },
+  ];
 }
 
 export default function BusinessLayout() {
   const { adminConfig, plan } = useAppState();
   const location = useLocation();
+  const { navigation } = useDashboardAccess();
   const rules = adminConfig.groupCreationRules;
   // Re-check the time-based expiry while the business is sitting on a page so
   // they are moved back to the plan page as soon as access lapses.
@@ -225,18 +80,12 @@ export default function BusinessLayout() {
     location.pathname === accessPassesPath ||
     location.pathname.startsWith(`${accessPassesPath}/`);
 
+  const nav = entered ? navigation : planOnlyNavigation(navigation);
+
   // A locked business can still choose a plan or buy/redeem an access pass.
   if (!entered && !onPlanPage && !onAccessPassesPage) {
     return <Navigate to={planPath} replace />;
   }
-
-  const disabledNav = new Set(
-    plan.accessSource === "access_pass" ? (plan.disabledNavIds ?? []) : [],
-  );
-  const nav = filterNav(entered ? BUSINESS_NAV : PLAN_ONLY_NAV, disabledNav);
-  const bottomNav = entered
-    ? BUSINESS_BOTTOM_NAV.filter((item) => !disabledNav.has(item.id))
-    : undefined;
 
   return (
     <DashboardShell
@@ -247,8 +96,8 @@ export default function BusinessLayout() {
             ? "Access passes"
             : "Plan"
       }
-      nav={nav}
-      bottomNav={bottomNav}
+      catalogNav={{ surface: "business", sections: nav }}
+      showBottomNav={entered}
       wide
     />
   );

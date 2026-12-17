@@ -684,3 +684,78 @@ The script signs in as the seeded administrator, exercises every admin page's
 endpoint, creates the data it needs (plus create/update/delete flows), verifies
 anonymous access is rejected, and cleans its own fixtures up again. Override the
 target with `API_PORT` if needed.
+
+
+## Admin-controlled dashboard navigation access
+
+Platform administrators manage dashboard navigation and page access for each
+server-authenticated audience independently at **Admin → Dashboard Access**
+(`/admin/dashboard-access`):
+
+| Audience | Server roles | Dashboard root |
+| --- | --- | --- |
+| Business | `BUSINESS` | `/business` |
+| Customer | `CUSTOMER`, `AGENT`, `CONSULTANT`, `ACCOUNT_MANAGER`, `PARTNER` | `/consumer` |
+
+`ADMIN` accounts are separate and never subject to audience gates. The legacy
+`/participant/*` invited-business preview is a local-only onboarding surface
+with no server session/API data and is intentionally outside the admin gate.
+
+The shared catalog (`packages/dashboard-access`) is the single source of truth
+for navigation labels, routes, aliases, sections, parent/child inheritance,
+core (always-on) pages, and the catalog version hash. Each audience has its own
+catalog; business-only pages such as Plan and Access Passes do not exist in the
+Customer catalog. Disabled pages/sections remain visible in navigation with
+`allowed: false`; opening them shows the restricted screen with **Contact
+Account Manager** linking to
+`${VITE_CENTRAL_HUB_URL}/dashboard/account-manager`. Page-exclusive APIs return
+`403` with `{ code: "DASHBOARD_PAGE_DISABLED", details: { pageKey } }`; shared
+endpoints (auth, profile, config, health, public invitations, admin APIs)
+remain available.
+
+### Environment variables
+
+```dotenv
+# Base URL used for the Contact Account Manager restricted-screen CTA.
+VITE_CENTRAL_HUB_URL="http://localhost:3000" # production: https://www.centralhubsolution.com
+
+# API cache/listener and preview controls
+DASHBOARD_ACCESS_CACHE_TTL_MS=30000
+DASHBOARD_ACCESS_LISTENER_ENABLED=true
+DASHBOARD_ACCESS_PREVIEW_TOKEN_TTL_SECONDS=300
+# Comma-separated admin origins allowed to embed the preview and send drafts
+DASHBOARD_ACCESS_PREVIEW_ALLOWED_ORIGINS="http://localhost:4088"
+
+# Optional web runtime overrides
+VITE_DASHBOARD_ACCESS_PREVIEW_ORIGIN=""
+VITE_DASHBOARD_ACCESS_ADMIN_ORIGINS=""
+VITE_DASHBOARD_ACCESS_POLL_MS=30000
+```
+
+Access snapshots are cached in memory per API process and invalidated
+immediately across instances through PostgreSQL `LISTEN/NOTIFY`
+(`dashboard_access_changed`) emitted inside the save transaction. If the
+listener is disabled/unavailable, the cache TTL (`DASHBOARD_ACCESS_CACHE_TTL_MS`,
+default 30s) is the worst-case staleness bound; the web client polls `/me` every
+30s, on focus/visibility/reconnect/bfcache restore and on stale route changes.
+If access state cannot be loaded, guarded APIs fail closed with `503` and the
+dashboard shell fails closed until a snapshot is available.
+
+### Rollout order
+
+1. Apply migration `20261217090000_add_dashboard_access_control` (all pages default on).
+2. Deploy API + shared catalog, then deploy the web runtime gate.
+3. Only then expose admin switches to platform administrators.
+4. Roll back by turning items back on (audited); code rollback order is admin UI
+   first, then frontend gate, then API guard.
+
+### Tests
+
+- `pnpm --filter @247gbs/dashboard-access test` — catalog/resolver/nav/impact/validation/route coverage.
+- `pnpm --filter @247gbs/api test` — API auth/audience/save/conflict/audit/403/cache/listener/preview-token tests.
+- `pnpm --filter @247gbs/web test` — web UI smoke tests including restricted screen and visible disabled nav.
+- Preview route `/preview/dashboard-access` is data-free, `noindex`, verifies a
+  short-lived preview token from the URL fragment (then scrubs it), validates
+  `postMessage` origin/payloads, and restricts `frame-ancestors` via response
+  headers in dev/preview (production proxies should mirror
+  `DASHBOARD_ACCESS_PREVIEW_ALLOWED_ORIGINS`).

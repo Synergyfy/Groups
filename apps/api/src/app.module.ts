@@ -8,6 +8,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { BusinessModule } from "./business/business.module.js";
 import { ChatModule } from "./chat/chat.module.js";
 import { ConsumerModule } from "./consumer/consumer.module.js";
+import { DashboardAccessModule } from "./dashboard-access/dashboard-access.module.js";
 import { ContactsModule } from "./contacts/contact-onboarding.module.js";
 import { GroupsModule } from "./groups/groups.module.js";
 import { HealthModule } from "./health/health.module.js";
@@ -31,6 +32,7 @@ import { SystemModule } from "./system/system.module.js";
     ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,
+    DashboardAccessModule,
     GroupsModule,
     McomModule,
     MailModule,
