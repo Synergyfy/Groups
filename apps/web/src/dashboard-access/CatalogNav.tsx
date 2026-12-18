@@ -232,7 +232,7 @@ export function CatalogBottomNav({
   return (
     <nav
       aria-label="Primary"
-      className={`${fixed ? "fixed inset-x-0 bottom-0 z-40" : "relative z-10"} border-t border-white/10 bg-white/95 backdrop-blur ${
+      className={`${fixed ? "fixed inset-x-0 bottom-0 z-40" : "relative z-10"} border-t border-white/10 bg-ink-900/95 backdrop-blur ${
         hideOnDesktop ? "lg:hidden" : ""
       }`}
     >

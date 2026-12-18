@@ -30,7 +30,7 @@ export default function AccessDenied({
     <section
       role="alert"
       aria-labelledby="dashboard-access-denied-heading"
-      className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl border border-amber-500/30 bg-gradient-to-b from-amber-500/[0.08] to-white p-6 text-center shadow-sm motion-safe:animate-rise-in sm:p-8"
+      className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl border border-amber-500/30 bg-gradient-to-b from-amber-500/[0.08] to-ink-900 p-6 text-center shadow-sm motion-safe:animate-rise-in sm:p-8"
     >
       <div className="flex size-14 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-700">
         <ShieldAlert className="size-7" aria-hidden="true" />
@@ -67,7 +67,7 @@ export default function AccessDenied({
             }
           }}
           data-testid="back-to-dashboard"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/60 px-5 text-sm font-medium text-slate-200 transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-ink-850 px-5 text-sm font-medium text-slate-300 transition-colors hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to Dashboard
@@ -107,7 +107,7 @@ export function UnavailablePage({
     <section
       role="alert"
       aria-labelledby="dashboard-unavailable-heading"
-      className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl border border-white/10 bg-white p-6 text-center shadow-sm sm:p-8"
+      className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl border border-white/10 bg-ink-900 p-6 text-center shadow-sm sm:p-8"
     >
       <div className="flex size-14 items-center justify-center rounded-2xl border border-white/10 bg-ink-850 text-slate-500">
         <ShieldAlert className="size-7" aria-hidden="true" />
