@@ -334,7 +334,7 @@ function DashboardAccessLoadingScreen() {
       aria-live="polite"
       aria-label="Loading dashboard navigation access"
     >
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-white/60 p-4 lg:block">
+      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-ink-900/70 p-4 lg:block">
         <div className="h-8 w-32 animate-pulse rounded-lg bg-ink-800" />
         <div className="mt-8 flex flex-col gap-2.5">
           {Array.from({ length: 8 }).map((_, index) => (
@@ -346,7 +346,7 @@ function DashboardAccessLoadingScreen() {
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-14 border-b border-white/10 bg-white/70" />
+        <div className="h-14 border-b border-white/10 bg-ink-900/80" />
         <div className="flex flex-col gap-4 p-6">
           <div className="h-7 w-56 animate-pulse rounded-lg bg-ink-800" />
           <div className="h-28 max-w-3xl animate-pulse rounded-2xl bg-ink-850" />
@@ -369,7 +369,7 @@ function DashboardAccessErrorScreen({
 }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink-950 px-6">
-      <div className="max-w-md rounded-2xl border border-rose-300 bg-white p-6 text-center shadow-sm">
+      <div className="max-w-md rounded-2xl border border-rose-300 bg-ink-900 p-6 text-center shadow-sm">
         <p className="text-sm font-semibold text-white">
           We could not load dashboard access
         </p>
