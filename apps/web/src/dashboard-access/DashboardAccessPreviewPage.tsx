@@ -240,7 +240,7 @@ export default function DashboardAccessPreviewPage() {
       <div className="flex min-h-screen items-center justify-center bg-ink-950 px-4">
         <div
           role="alert"
-          className="max-w-sm rounded-2xl border border-rose-300 bg-white p-6 text-center shadow-sm"
+          className="max-w-sm rounded-2xl border border-rose-300 bg-ink-900 p-6 text-center shadow-sm"
         >
           <p className="text-sm font-bold text-white">
             Preview link is invalid or expired
@@ -274,7 +274,7 @@ export default function DashboardAccessPreviewPage() {
 
   return (
     <div className="min-h-screen bg-ink-950 text-white" data-testid="preview-root">
-      <div className="border-b border-white/10 bg-white/80 px-4 py-3 backdrop-blur">
+      <div className="border-b border-white/10 bg-ink-900/90 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -327,7 +327,7 @@ export default function DashboardAccessPreviewPage() {
                   value={urlInput}
                   onChange={(event) => setUrlInput(event.target.value)}
                   placeholder="/business/contacts"
-                  className="h-9 w-full min-w-0 rounded-lg border border-white/10 bg-white pl-8 pr-3 text-xs text-slate-200 outline-none focus:border-gold-500/50 focus:ring-2 focus:ring-gold-500/20"
+                  className="h-9 w-full min-w-0 rounded-lg border border-white/10 bg-ink-900 pl-8 pr-3 text-xs text-slate-200 outline-none focus:border-gold-500/50 focus:ring-2 focus:ring-gold-500/20"
                 />
               </div>
               <button
@@ -353,7 +353,7 @@ export default function DashboardAccessPreviewPage() {
           data-testid="preview-desktop-layout"
           className="mx-auto flex min-h-[calc(100vh-96px)] w-full max-w-[1400px]"
         >
-          <aside className="w-64 shrink-0 border-r border-white/10 bg-white/60">
+          <aside className="w-64 shrink-0 border-r border-white/10 bg-ink-900/70">
             <CatalogSidebar
               surface={surface}
               sections={navigation}
@@ -371,7 +371,7 @@ export default function DashboardAccessPreviewPage() {
       ) : (
         <div
           data-testid="preview-mobile-layout"
-          className="mx-auto flex min-h-[calc(100vh-96px)] w-full max-w-[420px] flex-col border-x border-white/10 bg-white shadow-sm"
+          className="mx-auto flex min-h-[calc(100vh-96px)] w-full max-w-[420px] flex-col border-x border-white/10 bg-ink-900 shadow-sm"
         >
           <header className="flex items-center justify-between border-b border-white/10 bg-ink-900/70 px-4 py-3">
             <div className="flex items-center gap-2">
@@ -428,7 +428,7 @@ function PreviewPagePlaceholder({
     <section
       data-testid="preview-page-placeholder"
       data-page-key={pageKey}
-      className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-white p-5 shadow-sm sm:p-6"
+      className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-ink-900 p-5 shadow-sm sm:p-6"
     >
       <div className="flex items-start gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold-500/30 bg-gold-500/10 text-gold-300">

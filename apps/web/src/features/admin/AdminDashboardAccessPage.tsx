@@ -27,7 +27,6 @@ import {
   applyChanges,
   getResolvedCatalogPage,
   getResolvedCatalogSection,
-  resolveEffectivePageDecision,
   type DashboardChangeInput,
   type DashboardAdminSnapshot,
   type DashboardAuditPage,
@@ -720,7 +719,7 @@ export default function AdminDashboardAccessPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white px-4 py-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-ink-900 px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Audience">
           {DASHBOARD_SURFACE_KEYS.map((surface) => {
             const active = activeSurface === surface;
@@ -736,7 +735,7 @@ export default function AdminDashboardAccessPage() {
                 className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? "border-gold-500/40 bg-gold-500/15 text-gold-300"
-                    : "border-white/10 bg-white text-slate-500 hover:bg-ink-850"
+                    : "border-white/10 bg-ink-900 text-slate-500 hover:bg-ink-850"
                 }`}
               >
                 {DASHBOARD_CATALOG[surface].label}
@@ -770,7 +769,7 @@ export default function AdminDashboardAccessPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+      <div className="grid grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         <Card>
           <CardBody className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -828,7 +827,7 @@ export default function AdminDashboardAccessPage() {
                             {section.label}
                           </h3>
                           {sectionCoreLocked && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-ink-900 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                               <Lock className="size-3" /> Always on
                             </span>
                           )}
@@ -874,7 +873,7 @@ export default function AdminDashboardAccessPage() {
                       </div>
                     </div>
 
-                    <p className="mt-2 rounded-lg border border-white/10 bg-white/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-2 rounded-lg border border-white/10 bg-ink-900 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-500">
                       {sectionCoreLocked
                         ? "This section contains an always-on core page, so it cannot be turned off as a whole. Its other pages can still be toggled individually."
                         : sectionOff
@@ -893,7 +892,6 @@ export default function AdminDashboardAccessPage() {
                           rawValue={rawValue}
                           isEntityDirty={isEntityDirty}
                           toggleEntity={toggleEntity}
-                          proposedStates={proposedStates}
                         />
                       ))}
                     </div>
@@ -928,7 +926,7 @@ export default function AdminDashboardAccessPage() {
                       onClick={() => setPreviewViewport("desktop")}
                       className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold ${
                         previewViewport === "desktop"
-                          ? "bg-white text-gold-300 shadow-sm"
+                          ? "bg-ink-900 text-gold-300 shadow-sm"
                           : "text-slate-500"
                       }`}
                     >
@@ -941,7 +939,7 @@ export default function AdminDashboardAccessPage() {
                       onClick={() => setPreviewViewport("mobile")}
                       className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-semibold ${
                         previewViewport === "mobile"
-                          ? "bg-white text-gold-300 shadow-sm"
+                          ? "bg-ink-900 text-gold-300 shadow-sm"
                           : "text-slate-500"
                       }`}
                     >
@@ -1083,7 +1081,7 @@ function ToggleSwitch({
       }`}
     >
       <span
-        className={`inline-block size-4 rounded-full bg-white shadow transition-transform ${
+        className={`inline-block size-4 rounded-full bg-ink-900 shadow transition-transform ${
           checked ? "translate-x-5" : "translate-x-1"
         }`}
       />
@@ -1100,7 +1098,6 @@ function PageEditorRow({
   rawValue,
   isEntityDirty,
   toggleEntity,
-  proposedStates,
 }: {
   surface: DashboardSurface;
   page: DashboardPageDef;
@@ -1123,19 +1120,12 @@ function PageEditorRow({
     entityKey: string,
     next: boolean,
   ) => void;
-  proposedStates: DashboardStateRecord[];
 }) {
   const resolved = getResolvedCatalogPage(surface, page.key);
   const coreLocked = Boolean(resolved?.core ?? page.core);
   const value = rawValue(surface, "page", page.key);
   const dirty = isEntityDirty(surface, "page", page.key);
   const inheritedOff = !coreLocked && (sectionOff || parentOff);
-  const decision = resolveEffectivePageDecision(
-    surface,
-    proposedStates,
-    page.key,
-  );
-  const effectivelyAllowed = decision?.allowed ?? value;
   const children = page.children ?? [];
 
   return (
@@ -1148,9 +1138,9 @@ function PageEditorRow({
           inheritedOff
             ? "border-amber-300/50 bg-amber-50/40"
             : coreLocked
-              ? "border-white/10 bg-white"
+              ? "border-white/10 bg-ink-900"
               : value
-                ? "border-white/10 bg-white"
+                ? "border-white/10 bg-ink-900"
                 : "border-amber-300/50 bg-amber-50/40"
         }`}
       >
@@ -1162,19 +1152,9 @@ function PageEditorRow({
                 <Lock className="size-3" /> Always on
               </span>
             )}
-            {!coreLocked && !value && !inheritedOff && (
-              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                Blocked when opened
-              </span>
-            )}
             {inheritedOff && (
               <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
                 Inherited off
-              </span>
-            )}
-            {!coreLocked && effectivelyAllowed && value && (
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                Accessible
               </span>
             )}
             {dirty && (
@@ -1192,7 +1172,7 @@ function PageEditorRow({
             {resolved?.routePatterns.join("  ·  ") ?? page.href}
           </p>
           {inheritedOff && (
-            <p className="mt-1.5 rounded-lg border border-amber-300/50 bg-white/70 px-2 py-1 text-[10px] leading-relaxed text-amber-800">
+            <p className="mt-1.5 rounded-lg border border-amber-300/50 bg-ink-900 px-2 py-1 text-[10px] leading-relaxed text-amber-800">
               Inherited-off: turn the section/parent back on to change this
               page. Its individual switch setting is preserved as{" "}
               <strong>{value ? "on" : "off"}</strong>.
@@ -1234,7 +1214,6 @@ function PageEditorRow({
               rawValue={rawValue}
               isEntityDirty={isEntityDirty}
               toggleEntity={toggleEntity}
-              proposedStates={proposedStates}
             />
           ))}
         </div>
@@ -1278,7 +1257,7 @@ function ReviewDialog({
         }}
         aria-hidden="true"
       />
-      <div className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl">
+      <div className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-900 shadow-2xl">
         <div className="border-b border-white/10 px-5 py-4">
           <h2 id="review-save-title" className="text-sm font-bold text-white">
             Confirm dashboard access changes
@@ -1323,7 +1302,7 @@ function ReviewDialog({
                     {rawChanges.map((change) => (
                       <li
                         key={`${change.surface}:${change.entityType}:${change.entityKey}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white px-2.5 py-1.5 text-[11px]"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-ink-900 px-2.5 py-1.5 text-[11px]"
                       >
                         <span className="font-medium text-slate-200">
                           {change.label}{" "}
@@ -1348,7 +1327,7 @@ function ReviewDialog({
                   {surfaceImpact &&
                     surfaceImpact.newlyHidden.length === 0 &&
                     surfaceImpact.newlyAvailable.length === 0 && (
-                      <p className="mt-2.5 rounded-lg border border-white/10 bg-white px-2.5 py-2 text-[11px] text-slate-500">
+                      <p className="mt-2.5 rounded-lg border border-white/10 bg-ink-900 px-2.5 py-2 text-[11px] text-slate-500">
                         No immediate visible change for this audience. The raw
                         switch setting is saved and preserved for later (for
                         example, a child page changed while its parent or
